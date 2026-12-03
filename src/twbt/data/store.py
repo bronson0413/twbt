@@ -100,10 +100,11 @@ class Manifest:
     def get(self, dataset: str, key: str = GLOBAL_KEY) -> dict | None:
         return self._data.get(dataset, {}).get(key)
 
-    def mark(self, dataset: str, key: str, last_date: str | None) -> None:
+    def mark(self, dataset: str, key: str, last_date: str | None,
+             fetched_at: str | None = None) -> None:
         self._data.setdefault(dataset, {})[key] = {
             "last_date": last_date,
-            "fetched_at": utcnow_iso(),
+            "fetched_at": fetched_at or utcnow_iso(),
         }
         self.save()
 

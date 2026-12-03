@@ -47,6 +47,17 @@ def cmd_update(args: argparse.Namespace) -> int:
     return 1 if report.failed else 0
 
 
+def cmd_probe(args: argparse.Namespace) -> int:
+    """Fetch a small sample of any FinMind dataset and show its columns (one API call)."""
+    token = os.environ.get("FINMIND_TOKEN")
+    client = FinMindClient.from_token(token)
+    df = client.get(args.dataset, data_id=args.id, start_date=args.start_date,
+                    end_date=args.end_date)
+    print(f"{args.dataset} id={args.id}: {len(df)} rows; columns={list(df.columns)}")
+    print(df.head(args.rows).to_string(index=False))
+    return 0
+
+
 def cmd_build(args: argparse.Namespace) -> int:
     summary = build(_data_dir(args.data_dir), since=args.start)
     for name, n in summary.items():
@@ -260,6 +271,13 @@ def main(argv: list[str] | None = None) -> int:
     u.set_defaults(func=cmd_update)
 
     sub.add_parser("build", help="rebuild the clean layer from raw").set_defaults(func=cmd_build)
+    pr = sub.add_parser("probe", help="show a sample of any FinMind dataset (one call)")
+    pr.add_argument("dataset")
+    pr.add_argument("--id")
+    pr.add_argument("--start-date", default="2026-11-01")
+    pr.add_argument("--end-date")
+    pr.add_argument("--rows", type=int, default=5)
+    pr.set_defaults(func=cmd_probe)
     sub.add_parser("status", help="show download progress").set_defaults(func=cmd_status)
 
     b = sub.add_parser("backtest", help="monthly revenue momentum vs 0050")

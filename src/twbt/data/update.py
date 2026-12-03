@@ -118,7 +118,9 @@ class Updater:
         if not df.empty and "date" in df.columns:
             new_last = str(pd.to_datetime(df["date"]).max().date())
             last = max(filter(None, [last, new_last]))
-        self.manifest.mark(spec.name, key, last)
+        # Same clock as the freshness check, so "fetched N hours ago" is consistent.
+        self.manifest.mark(spec.name, key, last,
+                           fetched_at=self._now().isoformat(timespec="seconds"))
         report.fetched += 1
 
     def update_globals(self, report: UpdateReport) -> None:

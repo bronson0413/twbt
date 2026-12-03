@@ -175,6 +175,7 @@ jobs:
         env:
           EXPERIMENTS: ${{ inputs.experiments }}
           MODE: ${{ steps.mode.outputs.mode }}
+          FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}  # for `probe` experiments
         run: |
           {
             echo "# twbt report — run ${{ github.run_id }} ($MODE), $(date -u +%Y-%m-%dT%H:%MZ)"
