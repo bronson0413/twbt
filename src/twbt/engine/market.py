@@ -195,6 +195,19 @@ def _between(data: Data, table: str, start, end, ids: list[str]) -> pd.DataFrame
     cols = {"valuation": "date, stock_id, pe, pb, dividend_yield",
             "flows": "date, stock_id, foreign_net, trust_net",
             "shares": "date, stock_id, shares"}[table]
+    args = [pd.Timestamp(start), pd.Timestamp(end), list(ids)]
+    if table == "shares":
+        # Share counts are published weekly or less often: carry each stock's last
+        # count from before the window in on its first day, or it would have no
+        # market value until the next publication.
+        return data.sql(
+            "SELECT date, stock_id, shares FROM ("
+            " SELECT (SELECT MIN(date) FROM trading_days WHERE date >= ?) AS date, stock_id,"
+            "        arg_max(shares, date) AS shares, 0 AS o FROM shares"
+            " WHERE date < ? AND stock_id IN (SELECT UNNEST(?)) GROUP BY stock_id"
+            " UNION ALL"
+            " SELECT date, stock_id, shares, 1 AS o FROM shares WHERE date BETWEEN ? AND ?"
+            " AND stock_id IN (SELECT UNNEST(?))) ORDER BY o, date",
+            [args[0], args[0], args[2], *args])
     return data.sql(f"SELECT {cols} FROM {table} WHERE date BETWEEN ? AND ? "
-                    "AND stock_id IN (SELECT UNNEST(?))",
-                    [pd.Timestamp(start), pd.Timestamp(end), list(ids)])
+                    "AND stock_id IN (SELECT UNNEST(?))", args)

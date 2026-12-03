@@ -146,6 +146,16 @@ def cmd_search(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_deep(args: argparse.Namespace) -> int:
+    from .research.deep import DeepConfig, run_deep, save
+
+    cfg = DeepConfig(split=args.split, end=args.end)
+    res = run_deep(Data(_data_dir(args.data_dir)), cfg, log=lambda m: print(m, flush=True))
+    save(res, args.out)
+    print(f"report written to {args.out}/REPORT.md")
+    return 0
+
+
 def cmd_live(args: argparse.Namespace) -> int:
     from .live import run
 
@@ -313,6 +323,12 @@ def main(argv: list[str] | None = None) -> int:
                    help="in-sample statistic the selected strategy maximizes")
     s.add_argument("--out", default="docs/strategy")
     s.set_defaults(func=cmd_search)
+
+    d = sub.add_parser("deep", help="event study, Fama-MacBeth, factor alphas, DSR, capacity")
+    d.add_argument("--split", default="2023-01-01", help="out-of-sample start")
+    d.add_argument("--end", help="default: last price date")
+    d.add_argument("--out", default="docs/deep")
+    d.set_defaults(func=cmd_deep)
 
     lv = sub.add_parser("live", help="this month's orders for the strategy chosen by search")
     lv.add_argument("--results", default="docs/strategy/results.json")

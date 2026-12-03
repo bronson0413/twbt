@@ -50,6 +50,10 @@ on:
         description: "Rebuild FinLab's monthly-revenue momentum under real trading conditions"
         type: boolean
         default: false
+      deep:
+        description: "Run the deep study (event study, Fama-MacBeth, factor alphas, DSR, capacity)"
+        type: boolean
+        default: false
       live:
         description: "Also write this month's orders and the holdings status"
         type: boolean
@@ -152,6 +156,10 @@ jobs:
         if: inputs.replicate
         run: twbt replicate --out data/replicate
 
+      - name: Deep study
+        if: inputs.deep
+        run: twbt deep --out data/deep
+
       - name: Monthly orders
         if: steps.mode.outputs.mode == 'orders' || inputs.live
         run: |
@@ -202,7 +210,7 @@ jobs:
           # Keep what earlier runs published; replace a directory only when this
           # run produced it. live/ is merged so the monthly history accumulates.
           git fetch -q --depth 1 origin reports 2>/dev/null || true
-          for d in research strategy plan replicate live; do
+          for d in research strategy plan replicate deep live; do
             git archive FETCH_HEAD "$d" 2>/dev/null | tar -x -C "$dir" || true
             if [ -d "data/$d" ]; then
               [ "$d" != live ] && rm -rf "$dir/$d"
