@@ -97,6 +97,8 @@ def test_decay_and_dsr_are_well_formed(deep):
     dsr = n["multiple_testing"]["dsr"]
     assert set(dsr) == {"13", "50", "100"}
     assert dsr["13"]["sr0"] < dsr["100"]["sr0"] and dsr["13"]["dsr"] >= dsr["100"]["dsr"]
+    lag = n["nw_lag_sensitivity"]
+    assert all(len(v) == len(lag["lags"]) for v in lag["rows"].values())
 
 
 def test_event_study_shapes(deep):

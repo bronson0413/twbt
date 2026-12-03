@@ -262,6 +262,15 @@ def _portfolio_table(n: dict) -> str:
     return "\n".join(rows)
 
 
+def _lag_table(n: dict) -> str:
+    ls = n["nw_lag_sensitivity"]
+    rows = ["| t-statistic | " + " | ".join(f"lag {k}" for k in ls["lags"]) + " |",
+            "|---|" + "---:|" * len(ls["lags"])]
+    for name, ts in ls["rows"].items():
+        rows.append(f"| {name} | " + " | ".join(num(t) for t in ts) + " |")
+    return "\n".join(rows)
+
+
 def _event_table(n: dict) -> str:
     ev = n["event_study"]
     rows = ["| Sort | Window | Top decile | Bottom decile | Top − bottom | NW t | Months |",
@@ -470,6 +479,10 @@ coefficient is the return difference between the highest- and lowest-ranked stoc
 variables fixed. Entries: average monthly coefficient (Newey-West t).
 
 {_fm_table(n)}
+
+Sensitivity of the t-statistics to the Newey-West lag (lag 0 = plain standard error), full period:
+
+{_lag_table(n)}
 
 ## 7. Factor-model alphas
 

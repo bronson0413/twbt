@@ -58,6 +58,7 @@ from .study import active_stats, curve_stats, split_curve
 
 BENCHMARK = "0050"
 MONTHS = 12
+LAG_GRID = (0, 2, 4, 6, 12)
 
 # Signals evaluated as candidates anywhere in this project (the multiple-testing
 # family). Controls (SIZE, BM, VOL) are not candidates.
@@ -545,6 +546,14 @@ def run_deep(data: Data, cfg: DeepConfig, log: Callable[[str], None] = print) ->
     xs = models["both_controls"]
     numbers["fama_macbeth"]["both_controls_industry"] = fm_summary(
         fama_macbeth(panel, xs, industry_fe=True), xs, split)
+    # Newey-West lag choice: does the conclusion depend on it?
+    fm_both = fama_macbeth(panel, xs)
+    numbers["nw_lag_sensitivity"] = {
+        "lags": list(LAG_GRID),
+        "rows": {label: [nw_t(series.to_numpy(), lag) for lag in LAG_GRID] for label, series in (
+            ("REV Q5-Q1", sp["REV"]["spread"]), ("SUR Q5-Q1", sp["SUR"]["spread"]),
+            (f"{cfg.selected} Q5-Q1", sp[cfg.selected]["spread"]),
+            ("FM REV (controls)", fm_both["REV"]), ("FM SUR (controls)", fm_both["SUR"]))}}
 
     # factors and alphas
     log("factor model")
