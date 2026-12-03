@@ -286,6 +286,8 @@ def factor_returns(panel: pd.DataFrame, min_stocks: int = 50) -> pd.DataFrame:
         row = {"date": date, "MKT": _vw(g["ret1"], g["mcap"])}
         for name, col in (("HML", "BM"), ("UMD", "MOM")):
             h = g.dropna(subset=[col])
+            if col == "BM":
+                h = h[h["BM"] > 0]  # negative book value has no meaningful B/M
             if len(h) < min_stocks:
                 row[name] = np.nan
                 continue
