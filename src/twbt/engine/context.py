@@ -97,6 +97,10 @@ class Context:
         s = pd.Series(np.where(has, vals, np.nan), index=m.ids)
         return s.dropna()
 
+    def market_cap(self) -> pd.Series:
+        """Market value (NT$) at today's close; stocks without share data are absent."""
+        return pd.Series(self._m.mcap[self._t], index=self._m.ids).dropna()
+
     def flows(self, days: int = 20) -> pd.DataFrame:
         """Net buy in shares by foreign investors plus investment trusts, last ``days`` days.
 

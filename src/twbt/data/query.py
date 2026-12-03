@@ -14,7 +14,7 @@ import pandas as pd
 
 TABLES = ("universe", "trading_days", "prices", "revenue", "corporate_actions")
 # Added later; a clean layer built before them simply has no such data.
-OPTIONAL_TABLES = ("valuation", "flows")
+OPTIONAL_TABLES = ("valuation", "flows", "shares")
 
 
 class Data:

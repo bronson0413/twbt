@@ -113,7 +113,7 @@ jobs:
             bulk)
               args="--min-age-hours 480 --datasets TaiwanStockPrice TaiwanStockPER
                     TaiwanStockInstitutionalInvestorsBuySell TaiwanStockDividendResult
-                    TaiwanStockCapitalReductionReferencePrice" ;;
+                    TaiwanStockCapitalReductionReferencePrice TaiwanStockShareholding" ;;
             orders)
               args="--min-age-hours 20 --datasets TaiwanStockMonthRevenue" ;;
             status)

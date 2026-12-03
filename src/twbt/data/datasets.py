@@ -52,6 +52,11 @@ INSTITUTIONAL = DatasetSpec(
     "TaiwanStockInstitutionalInvestorsBuySell", per_stock=True, key=("stock_id", "date", "name")
 )
 
+# Daily foreign-ownership statistics; we keep only NumberOfSharesIssued, which
+# with the close gives market value (the market-value dataset itself is not on
+# the free tier). Published by the exchange after each close: point-in-time.
+SHAREHOLDING = DatasetSpec("TaiwanStockShareholding", per_stock=True, key=("stock_id", "date"))
+
 GLOBAL_DATASETS: tuple[DatasetSpec, ...] = (STOCK_INFO, DELISTING, TRADING_DATE, SPLIT, PAR_VALUE)
 PER_STOCK_DATASETS: tuple[DatasetSpec, ...] = (
     PRICE,
@@ -60,6 +65,7 @@ PER_STOCK_DATASETS: tuple[DatasetSpec, ...] = (
     CAPITAL_REDUCTION,
     VALUATION,
     INSTITUTIONAL,
+    SHAREHOLDING,
 )
 
 BY_NAME: dict[str, DatasetSpec] = {d.name: d for d in GLOBAL_DATASETS + PER_STOCK_DATASETS}

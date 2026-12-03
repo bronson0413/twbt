@@ -29,6 +29,7 @@ from .datasets import (
     MONTH_REVENUE,
     PAR_VALUE,
     PRICE,
+    SHAREHOLDING,
     SPLIT,
     STOCK_INFO,
     TRADING_DATE,
@@ -168,6 +169,20 @@ def clean_revenue(raw: pd.DataFrame, trading_days: pd.DatetimeIndex | None = Non
 
 
 # -- valuation and institutional flows ----------------------------------------
+
+
+def clean_shares(raw: pd.DataFrame) -> pd.DataFrame:
+    """Shares issued per stock-day (from the exchange's foreign-ownership table)."""
+    cols = ["date", "stock_id", "shares"]
+    if raw.empty or "NumberOfSharesIssued" not in raw.columns:
+        return pd.DataFrame(columns=cols)
+    df = pd.DataFrame({
+        "date": pd.to_datetime(raw["date"]),
+        "stock_id": raw["stock_id"].astype(str),
+        "shares": pd.to_numeric(raw["NumberOfSharesIssued"], errors="coerce"),
+    })
+    df = df[df["shares"] > 0].drop_duplicates(["stock_id", "date"], keep="last")
+    return df.sort_values(["stock_id", "date"]).reset_index(drop=True)[cols]
 
 
 def clean_valuation(raw: pd.DataFrame) -> pd.DataFrame:
@@ -453,6 +468,7 @@ def build(root: str | Path, since: str = "2010-01-01") -> dict[str, int]:
         "corporate_actions": actions,
         "valuation": _clean_each(raw, VALUATION, clean_valuation),
         "flows": _clean_each(raw, INSTITUTIONAL, clean_institutional),
+        "shares": _clean_each(raw, SHAREHOLDING, clean_shares),
     }
     for name, df in tables.items():
         df.to_parquet(out / f"{name}.parquet", index=False)

@@ -22,6 +22,7 @@ class MarketData:
         trading_days: Iterable | None = None,
         valuation: pd.DataFrame | None = None,
         flows: pd.DataFrame | None = None,
+        shares: pd.DataFrame | None = None,
     ) -> None:
         prices = prices.copy()
         prices["date"] = pd.to_datetime(prices["date"])
@@ -72,6 +73,10 @@ class MarketData:
         self.foreign_net, self.trust_net = f["foreign_net"], f["trust_net"]
         self.inst_net = np.nan_to_num(self.foreign_net) + np.nan_to_num(self.trust_net)
         self.has_flows = flows is not None and not flows.empty
+        # Shares issued, carried forward between publications (counts change rarely)
+        sh = wide_other(shares, ("shares",))["shares"]
+        self.shares = pd.DataFrame(sh).ffill().to_numpy()
+        self.has_shares = shares is not None and not shares.empty
         self.has_valuation = valuation is not None and not valuation.empty
 
         # first day each stock had a real quote; len(days) if never
@@ -145,6 +150,7 @@ class MarketData:
             trading_days=data.trading_days(load_from, end),
             valuation=_between(data, "valuation", load_from, end, ids),
             flows=_between(data, "flows", load_from, end, ids),
+            shares=_between(data, "shares", load_from, end, ids),
         )
 
     @property
@@ -169,6 +175,14 @@ class MarketData:
             self._tri = np.cumprod(ratio, axis=0)
         return self._tri
 
+    @property
+    def mcap(self) -> np.ndarray:
+        """Market value (NT$) = last close × shares issued, ``[day, stock]``; NaN if unknown."""
+        if getattr(self, "_mcap", None) is None:
+            close = pd.DataFrame(self.close).ffill().to_numpy()
+            self._mcap = close * self.shares
+        return self._mcap
+
     def index_of(self, date) -> int:
         """Index of the first trading day on or after ``date``."""
         return int(self.dates.searchsorted(pd.Timestamp(date)))
@@ -178,8 +192,9 @@ def _between(data: Data, table: str, start, end, ids: list[str]) -> pd.DataFrame
     """Rows of an optional daily table in [start, end] for ``ids``; None if absent."""
     if not data.has(table):
         return None
-    cols = ("date, stock_id, pe, pb, dividend_yield" if table == "valuation"
-            else "date, stock_id, foreign_net, trust_net")
+    cols = {"valuation": "date, stock_id, pe, pb, dividend_yield",
+            "flows": "date, stock_id, foreign_net, trust_net",
+            "shares": "date, stock_id, shares"}[table]
     return data.sql(f"SELECT {cols} FROM {table} WHERE date BETWEEN ? AND ? "
                     "AND stock_id IN (SELECT UNNEST(?))",
                     [pd.Timestamp(start), pd.Timestamp(end), list(ids)])

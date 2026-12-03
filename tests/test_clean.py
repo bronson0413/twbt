@@ -209,3 +209,21 @@ def test_sequential_events_on_one_day_are_kept():
                          "PostReductionReferencePrice": 190.0}])
     ev = clean_corporate_actions(div, red, pd.DataFrame(), pd.DataFrame())
     assert len(ev) == 2
+
+
+def test_clean_shares_keeps_positive_share_counts():
+    from twbt.data.clean import clean_shares
+    raw = pd.DataFrame({"date": ["2026-11-02", "2026-11-03"], "stock_id": ["2330", "2330"],
+                        "NumberOfSharesIssued": [25932370067, 0]})
+    out = clean_shares(raw)
+    assert out["shares"].tolist() == [25932370067]
+
+
+def test_market_cap_carries_shares_forward():
+    from twbt.engine import Context, MarketData
+    days = pd.bdate_range("2026-11-02", periods=3)
+    px = pd.DataFrame({"date": days, "stock_id": "A", "open": 10, "high": 10, "low": 10,
+                       "close": [10.0, 11.0, 12.0], "value": 1})
+    sh = pd.DataFrame({"date": [days[0]], "stock_id": ["A"], "shares": [1000.0]})
+    m = MarketData(px, pd.DataFrame({"stock_id": ["A"]}), trading_days=days, shares=sh)
+    assert Context(m, 2).market_cap()["A"] == pytest.approx(12_000)
