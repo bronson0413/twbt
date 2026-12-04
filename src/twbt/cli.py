@@ -183,7 +183,15 @@ def cmd_inspect(args: argparse.Namespace) -> int:
 def cmd_plan(args: argparse.Namespace) -> int:
     from .research.plan import Plan, check, save
 
-    out = check(Data(_data_dir(args.data_dir)), Plan(), log=lambda m: print(m, flush=True))
+    plan = Plan()
+    if args.config and Path(args.config).exists():
+        import dataclasses
+        import json
+
+        cfg = json.loads(Path(args.config).read_text(encoding="utf-8"))
+        known = {f.name for f in dataclasses.fields(Plan)}
+        plan = Plan(**{k: v for k, v in cfg.items() if k in known})
+    out = check(Data(_data_dir(args.data_dir)), plan, log=lambda m: print(m, flush=True))
     save(out, args.out)
     print(f"plan check written to {args.out}/REPORT.md")
     return 0
@@ -349,6 +357,8 @@ def main(argv: list[str] | None = None) -> int:
 
     pl = sub.add_parser("plan", help="check the fixed live-trading design against history")
     pl.add_argument("--out", default="docs/plan")
+    pl.add_argument("--config", default="docs/plan/config.json",
+                    help="design to check (the file `twbt live` trades); defaults if missing")
     pl.set_defaults(func=cmd_plan)
 
     rp = sub.add_parser("replicate", help="FinLab monthly-revenue momentum under real conditions")

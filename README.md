@@ -65,7 +65,7 @@ Reports (generated, Chinese): [research](docs/research/REPORT.md),
 | Overfitting | Candidate signals are taken from the literature with no parameter tuning. The selection rule is in-sample only and fixed in advance, and every candidate's OOS result is shown. Every time a result was seen before a rerun is disclosed in the reports. |
 | Reproducibility | Every query is sorted, with ties broken by stock id, so two runs on the same data are byte-identical. |
 
-Each item has a test: 148 in total. They run on a fake FinMind server and on synthetic
+Each item has a test: 149 in total. They run on a fake FinMind server and on synthetic
 data with known answers, with no network. For example, moving revenue
 availability one day earlier, or filling at the signal-day close, makes the tests fail.
 
@@ -104,6 +104,26 @@ twbt deep                  # event study, Fama-MacBeth, factor model, DSR, capac
 Or without a local machine: `.github/workflows/data.yml` downloads data on GitHub
 Actions, keeps it in the Actions cache, runs the studies on demand and publishes reports
 to the `reports` branch. It also writes the monthly orders for the live design.
+
+## Use it for your own account (no local machine)
+
+1. Fork this repository and add a free FinMind token as the Actions secret `FINMIND_TOKEN`.
+2. Actions → `data` → *Run workflow* (download on). The free tier needs about five runs of
+   ≤5.3 h for the first full download. Each run resumes where the last one stopped, and the
+   scheduled runs on days 7–10 of every month keep the data fresh after that.
+3. Edit [`docs/plan/config.json`](docs/plan/config.json): `selected` (one of REV, MOM,
+   COMBO, VALUE, QUALITY, YIELD, LOWVOL, INST, QV, ALL), `n` holdings, `capital`,
+   `top_value` (only the N most-traded stocks), and `keep_rank` (keep a holding while it
+   ranks in the top K, which cuts turnover). Run `twbt plan` first to see the history of
+   your design, including costs, turnover and drawdowns.
+4. Every month on days 11–13 (Taipei time) the workflow writes the orders to
+   `live/latest.md` on the `reports` branch and opens an issue labelled `orders`, so GitHub
+   notifies you. On day 25 `live/status.md` shows how the holdings have done since.
+5. Optional: Settings → Pages → *Deploy from a branch* → `reports` turns the reports into
+   a small website.
+
+This is a research tool, not advice. The design that is traded here underperformed 0050 in its
+own [historical check](../../blob/reports/plan/REPORT.md).
 
 ## Limitations
 
