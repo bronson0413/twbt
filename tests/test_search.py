@@ -101,6 +101,9 @@ def test_live_orders_and_monthly_diff(search, search_dir, tmp_path):
     assert t["strategy"] == n["selected"] and len(t["holdings"]) == n["n"]
     assert all(h["shares"] > 0 for h in t["holdings"])
     assert "第一次建立部位" in first["markdown"]
+    rk = t["risk"]
+    assert "組合風險" in first["markdown"] and 1 <= rk["effective_n"] <= n["n"] + 1e-9
+    assert -1 <= rk["avg_corr"] <= 1 and rk["vol"] > 0 and len(rk["top_pairs"]) == 3
     # pretend last month held something else: one stock sold, all of this month's bought
     prev = dict(t, date="2023-11-13", holdings=[dict(t["holdings"][0]),
                                                  dict(t["holdings"][0], stock_id="9999")])
@@ -130,6 +133,8 @@ def test_track_reports_holdings_since_signal(search, search_dir, tmp_path):
     text = track(search_dir, tmp_path / "old.json", tmp_path / "live")
     assert "持股等權重報酬" in text and "nan" not in text.lower()
     assert all(h["stock_id"] in text for h in latest["holdings"])
+    rows = [ln for ln in text.splitlines() if ln.startswith("| ") and ln[2].isdigit()]
+    assert rows and all(ln.split("|")[5].strip() != "–" for ln in rows)  # revenue YoY shown
 
 
 def test_cli_default_holdings_come_from_config(monkeypatch):

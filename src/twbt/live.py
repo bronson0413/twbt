@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from .data.query import Data
@@ -49,6 +50,48 @@ def target(data: Data, strategy: str, n: int, capital: float,
     return {"date": ctx.date.date().isoformat(), "strategy": strategy, "n": n,
             "revenue_asof": ctx.revenue_asof.date().isoformat(),
             "capital": capital, "holdings": rows}
+
+
+def risk(data: Data, ids: list[str], end: str, window: int = 120,
+         benchmark: str = "0050") -> dict | None:
+    """How the equal-weight list has moved over the last ``window`` trading days.
+
+    Backward-looking only: volatility, beta to the benchmark, and how many
+    independent bets the holdings really are. With highly correlated holdings
+    (say, one industry's cycle) ten stocks can behave like two or three.
+    """
+    if len(ids) < 2:
+        return None
+    market = MarketData.from_data(data, end, end, lookback_days=int(window * 1.6) + 30,
+                                  benchmarks=(benchmark,))
+    t1 = market.index_of(end)
+    t0 = t1 - window
+    cols = [market.col[s] for s in ids if s in market.col]
+    if t0 < 0 or len(cols) < 2 or benchmark not in market.col:
+        return None
+    tri = market.tri[t0:t1 + 1]
+    rets = tri[1:] / tri[:-1] - 1
+    r = rets[:, cols]
+    b = rets[:, market.col[benchmark]]
+    port = r.mean(axis=1)
+    corr = np.corrcoef(r.T)
+    corr = np.nan_to_num(corr, nan=0.0)
+    np.fill_diagonal(corr, 1.0)
+    eig = np.clip(np.linalg.eigvalsh(corr), 0, None)
+    iu = np.triu_indices(len(cols), 1)
+    order = np.argsort(-corr[iu])[:3]
+    names = [s for s in ids if s in market.col]
+    ann = np.sqrt(252)
+    return {
+        "window": window,
+        "from": market.dates[t0].date().isoformat(), "to": market.dates[t1].date().isoformat(),
+        "vol": float(port.std(ddof=1) * ann), "benchmark": benchmark,
+        "benchmark_vol": float(b.std(ddof=1) * ann),
+        "beta": float(np.cov(port, b)[0, 1] / b.var(ddof=1)),
+        "avg_corr": float(corr[iu].mean()),
+        "effective_n": float(eig.sum() ** 2 / (eig ** 2).sum()),
+        "top_pairs": [(names[iu[0][k]], names[iu[1][k]], float(corr[iu][k])) for k in order],
+    }
 
 
 def diff(new: dict, old: dict | None) -> dict[str, list[dict]]:
@@ -97,6 +140,22 @@ def render(new: dict, old: dict | None) -> str:
         lines += [f"符合條件的股票只有 {len(new['holdings'])} 檔，其餘資金保留現金。", ""]
     if not d["sell"] and not d["buy"] and old is not None:
         lines += ["本月名單與上月相同，不需要交易。", ""]
+    rk = new.get("risk")
+    if rk:
+        name = {h["stock_id"]: h["name"] for h in new["holdings"]}
+        pairs = "、".join(f"{name.get(a, a)}–{name.get(b, b)} {c:.2f}"
+                         for a, b, c in rk["top_pairs"])
+        lines += [
+            f"## 組合風險（過去 {rk['window']} 個交易日，{rk['from']} ~ {rk['to']}，等權重）", "",
+            f"- 年化波動 {rk['vol']:.0%}（{rk['benchmark']} {rk['benchmark_vol']:.0%}），"
+            f"對 {rk['benchmark']} 的 beta {rk['beta']:.2f}",
+            f"- 兩兩平均相關係數 {rk['avg_corr']:.2f}；等效獨立持股數 {rk['effective_n']:.1f}"
+            f"（{len(new['holdings'])} 檔互不相關時為 {len(new['holdings'])}，完全同漲同跌時為 1）",
+            f"- 相關最高：{pairs}",
+            "",
+            "以上只描述過去的波動，不是報酬預測；只供參考，不改變名單。",
+            "",
+        ]
     return "\n".join(lines)
 
 
@@ -118,6 +177,7 @@ def run(data_dir: str | Path, results: str | Path, out: str | Path,
     held = [h["stock_id"] for h in (old or {}).get("holdings", [])]
     new = target(data, strategy, n, cap, today=today, top_value=res.get("top_value"),
                  keep_rank=res.get("keep_rank"), held=held)
+    new["risk"] = risk(data, [h["stock_id"] for h in new["holdings"]], new["date"])
     new_saved = dict(new, previous=old and {k: v for k, v in old.items() if k != "previous"})
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
