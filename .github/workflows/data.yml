@@ -11,6 +11,8 @@
 #   `live/latest.md` on the `reports` branch.
 # * Day 25: refresh prices of the current holdings and write
 #   `live/status.md` (how the holdings have done since the orders).
+# * Every third day: restore the raw-data cache so GitHub does not delete it
+#   (caches unused for 7 days are evicted).
 # * Manual runs: download everything older than ~25 days (or only the datasets
 #   named in `datasets`), optionally run the
 #   research study / strategy search, and write a full diagnostic report.
@@ -29,6 +31,7 @@ on:
     - cron: "17 1,7,13,19 7-10 * *"  # bulk refresh
     - cron: "47 2 11-13 * *"         # revenue + monthly orders
     - cron: "47 2 25 * *"            # holdings status
+    - cron: "7 5 */3 * *"            # keep the raw-data cache alive (see the keepalive job)
   workflow_dispatch:
     inputs:
       download:
@@ -77,7 +80,27 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # GitHub deletes a cache that has not been used for 7 days, and the scheduled
+  # runs are up to 12 days apart (13th → 25th → 7th). Once the raw data was
+  # lost that way and a full re-download took about a day of free-tier calls.
+  # Restoring the cache every three days counts as using it.
+  keepalive:
+    if: github.event.schedule == '7 5 */3 * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/cache/restore@v4
+        id: raw
+        with:
+          path: data/raw
+          key: raw-keepalive-${{ github.run_id }}
+          restore-keys: raw-
+      - run: |
+          echo "restored: ${{ steps.raw.outputs.cache-matched-key }}"
+          du -sh data/raw 2>/dev/null || echo "::warning::no raw-data cache found"
+
   update:
+    if: github.event.schedule != '7 5 */3 * *'
     runs-on: ubuntu-latest
     timeout-minutes: 345
     steps:
