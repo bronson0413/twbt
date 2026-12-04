@@ -11,7 +11,8 @@
 #   `live/latest.md` on the `reports` branch.
 # * Day 25: refresh prices of the current holdings and write
 #   `live/status.md` (how the holdings have done since the orders).
-# * Manual runs: download everything older than ~25 days, optionally run the
+# * Manual runs: download everything older than ~25 days (or only the datasets
+#   named in `datasets`), optionally run the
 #   research study / strategy search, and write a full diagnostic report.
 #
 # Results go to the run's summary page and to the `reports` branch.
@@ -58,6 +59,10 @@ on:
         description: "Also write this month's orders and the holdings status"
         type: boolean
         default: false
+      datasets:
+        description: "Only download these FinMind datasets, separated by spaces (empty = all)"
+        type: string
+        default: ""
       experiments:
         description: "Extra twbt runs for the report, separated by ';' (e.g. backtest --top-n 30)"
         type: string
@@ -112,6 +117,7 @@ jobs:
         env:
           FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
           MODE: ${{ steps.mode.outputs.mode }}
+          DATASETS: ${{ inputs.datasets }}
         run: |
           case "$MODE" in
             bulk)
@@ -126,7 +132,7 @@ jobs:
               args="--min-age-hours 12 --datasets TaiwanStockPrice TaiwanStockPER --stocks $ids" ;;
             manual)
               if [ "${{ inputs.download }}" != "true" ]; then exit 0; fi
-              args="--min-age-hours 600" ;;
+              args="--min-age-hours 600${DATASETS:+ --datasets $DATASETS}" ;;
           esac
           timeout --signal=INT 320m twbt update $args 2>&1 | tee update.log \
             || echo "stopped, will resume"
