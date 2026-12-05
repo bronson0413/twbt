@@ -167,7 +167,13 @@ def fig_capacity(n: dict, path: Path) -> None:
             ax.plot(x, [r[f"net_excess_k{k}"] * 100 for r in lv], color=color, linewidth=2,
                     marker="o", markersize=4, label=f"impact coefficient k = {k}")
         ax.axhline(0, color=INK_2, linewidth=0.8)
+        be = cap.get("breakeven_k1.0")
+        if be:
+            ax.axvline(be, color=GRID, linewidth=1.2, linestyle="--")
+            ax.text(be, 0.97, f" zero at {money(be)} (k = 1)", transform=ax.get_xaxis_transform(),
+                    fontsize=8, color=INK_2, va="top")
         ax.set_xscale("log")
+        ax.set_ylim(-30, None)  # beyond this the strategy is long dead; keep the zero crossing legible
         ax.set_xticks(x, [money(v).replace("NT$", "") for v in x], fontsize=7)
         ax.minorticks_off()
         _style(ax)
@@ -192,8 +198,8 @@ def fig_equity(ports: dict, selected: str, split: str, top: int, path: Path) -> 
         _log_axis(ax)
         _style(ax)
         ax.axvline(pd.Timestamp(split), color=GRID, linewidth=1.2, linestyle="--")
-        ax.text(pd.Timestamp(split), ax.get_ylim()[1], "  out-of-sample →", fontsize=8,
-                color=INK_2, va="top")
+        ax.text(pd.Timestamp(split), 0.98, "  out-of-sample →", fontsize=8, color=INK_2,
+                va="top", transform=ax.get_xaxis_transform())
         ax.legend(frameon=False, fontsize=8, labelcolor=INK_2, loc="upper left")
         ax.set_title(f"Top-{top} {_lc(NAMES[sel])}, after costs", fontsize=10, color=INK,
                      loc="left")
@@ -495,8 +501,8 @@ their out-of-sample period had been looked at; their out-of-sample numbers are o
 {_dsr_table(n)}
 
 The Deflated Sharpe Ratio (Bailey & López de Prado 2014) is the probability that the true Sharpe ratio
-is above the best one luck alone would produce among that many trials, given the observed skew
-({num(mt['dsr'][str(len(mt['trials']))]['skew'])}) and kurtosis ({num(mt['dsr'][str(len(mt['trials']))]['kurtosis'])}).
+is above the best one luck alone would produce among that many trials, given each spread's skew and
+kurtosis ({sel}: {num(mt['dsr'][str(len(mt['trials']))]['skew'])} and {num(mt['dsr'][str(len(mt['trials']))]['kurtosis'])}).
 The larger trial counts allow for ideas that were looked at but not recorded.
 SUR's own out-of-sample spread is a single pre-registered test, not one of many: its Probabilistic
 Sharpe Ratio (probability that the true out-of-sample Sharpe is above zero) is
@@ -578,7 +584,7 @@ cannot be held with a small account), which makes it a demanding benchmark.
 
 Extra cost per trade = k · σ · √(Q/ADV) · Q (square-root law; σ = 60-day daily volatility, ADV = 20-day
 average traded value, both before the trade), on top of the costs already in the backtest. k between
-0.5 and 1 brackets most empirical estimates.
+0.5 and 1 brackets most empirical estimates. The chart cuts the y-axis at −30% a year.
 
 ## 10. Limitations
 
