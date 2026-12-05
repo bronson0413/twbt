@@ -14,7 +14,8 @@ actually trade it?
 
 ## Results in one screen
 
-From the [deep study](docs/deep/REPORT.md) (English, generated): 2012-01 to 2026-11, 179 monthly
+From the [deep study](docs/deep/REPORT.md) (English, generated; a 3-page summary is in
+[docs/note/note.pdf](docs/note/note.pdf)): 2012-01 to 2026-11, 179 monthly
 cross-sections of about 836 stocks each, delisted stocks included. Out-of-sample (OOS) starts
 2023-01. Q5−Q1 is the equal-weighted top-minus-bottom quintile return next month, before costs;
 t-statistics use Newey-West errors.

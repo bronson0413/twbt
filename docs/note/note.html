@@ -1,0 +1,149 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<title>Monthly revenue surprises and stock returns in Taiwan</title>
+<style>
+@page { size: A4; margin: 17mm 18mm 16mm; }
+body { font-family: "Bitstream Charter", Charter, Georgia, serif; font-size: 10pt;
+       line-height: 1.38; color: #111; }
+h1 { font-size: 17pt; margin: 0 0 3pt; font-weight: bold; line-height: 1.2; }
+.byline { font-family: Inter, sans-serif; font-size: 8.5pt; color: #444; margin-bottom: 10pt; }
+h2 { font-size: 11pt; margin: 12pt 0 4pt; }
+p { margin: 0 0 6pt; text-align: justify; hyphens: auto; }
+.abstract { border-top: 0.6pt solid #999; border-bottom: 0.6pt solid #999; padding: 6pt 0;
+            margin-bottom: 8pt; }
+table { border-collapse: collapse; font-family: Inter, sans-serif; font-size: 7.8pt;
+         margin: 4pt 0 3pt; width: 100%; }
+th, td { padding: 2.2pt 5pt; text-align: right; }
+th:first-child, td:first-child { text-align: left; }
+thead th { border-top: 0.8pt solid #111; border-bottom: 0.5pt solid #111; font-weight: 600; }
+tbody tr:last-child td { border-bottom: 0.8pt solid #111; }
+.t { color: #555; }
+.cap { font-family: Inter, sans-serif; font-size: 7.6pt; color: #444; margin: 2pt 0 8pt; }
+figure { margin: 6pt 0 2pt; break-inside: avoid; }
+figure img { width: 100%; }
+.eq { font-family: "DejaVu Serif", serif; font-size: 9.3pt; margin: 4pt 0 6pt 14pt; }
+.keep { break-inside: avoid; }
+ul { margin: 0 0 6pt; padding-left: 15pt; } li { margin-bottom: 2pt; }
+a { color: #111; }
+</style></head><body>
+
+<h1>Monthly revenue surprises and stock returns in Taiwan</h1>
+<div class="byline">Bo-Sheng Chen · github.com/bronson0413/twbt · 2026-11 ·
+every number below is generated from point-in-time data by the open-source code in that repository</div>
+
+<div class="abstract"><p><b>Abstract.</b> Taiwan-listed firms must publish revenue every month, by the
+10th of the following month. I test whether this disclosure is fully priced using a point-in-time
+panel of 179 monthly cross-sections (836 stocks on average, delisted firms included,
+2012–2026). A standardized revenue surprise (SUR), whose definition was committed before
+it was computed on any real data, earns +1.81% a month top-minus-bottom quintile in-sample
+(t = 9.69) and +1.66% out-of-sample (t = 5.24). It survives size, value, momentum
+and volatility controls, industry demeaning, and a deflated Sharpe ratio for 13–100 trials.
+Prices keep drifting for at least 60 trading days after the release becomes usable. A 30-stock
+version after costs beats the equal-weighted market but not the cap-weighted 0050 ETF out-of-sample,
+and its excess return is gone at about NT$12m.</p></div>
+
+<h2>1. Data and design</h2>
+<ul>
+<li><b>Universe.</b> TWSE and TPEx common stocks with 20-day average traded value ≥
+NT$10m; delisted firms kept and settled at their last close; emerging-board quotes before
+listing removed.</li>
+<li><b>Timing.</b> Signals are formed at the close of the first trading day on or after the 11th, using
+only data public by then. Revenue counts as public from the trading day after the legal deadline (or its
+first appearance, if later). Returns start at the <i>next</i> close: one day of implementation lag.</li>
+<li><b>Returns and inference.</b> Total returns including all corporate actions; bad prints beyond the
+daily price limit without a recorded event are neutralized. Monthly series use Newey-West standard errors
+(lag 4); results are stable for lags 0–12.</li>
+<li><b>Pre-registration.</b> SUR was committed to git (<code>1b32ac7</code>) before its first real-data run.
+Revenue growth (REV), momentum (MOM) and their combination (COMBO) were studied earlier, after their
+out-of-sample period had been seen.</li>
+</ul>
+
+<p><b>The signal.</b> With <i>u<sub>m</sub></i> = ln <i>R<sub>m</sub></i> − ln <i>R</i><sub><i>m</i>−12</sub> the log
+year-over-year growth of monthly revenue <i>R</i>, and μ, σ its mean and standard deviation over the
+previous 12 months (at least 10 observed),</p>
+<div class="eq">SUR<sub><i>m</i></sub> = (<i>u<sub>m</sub></i> − μ<sub><i>m</i></sub>) / max(σ<sub><i>m</i></sub>, 0.02).</div>
+<p>REV asks whether a firm is growing fast; SUR asks whether it is growing faster than it usually does.
+Their average cross-sectional rank correlation is only 0.37.</p>
+
+<h2>2. Results</h2>
+<div class="keep">
+<table><thead><tr><th>Signal</th><th>Q5−Q1, 2012–22</th><th>t</th><th>Q5−Q1, 2023–26</th><th>t</th>
+<th>Rank IC IS</th><th>Rank IC OOS</th></tr></thead><tbody><tr><td>Revenue surprise (SUR)</td><td>+1.81%</td><td>9.69</td><td>+1.66%</td><td>5.24</td><td>0.053</td><td>0.032</td></tr><tr><td>Revenue growth (3m YoY)</td><td>+1.14%</td><td>5.04</td><td>+1.58%</td><td>2.86</td><td>0.034</td><td>0.023</td></tr><tr><td>Momentum 12-1</td><td>+0.75%</td><td>2.21</td><td>+1.63%</td><td>2.31</td><td>0.016</td><td>0.013</td></tr><tr><td>Revenue + momentum</td><td>+1.17%</td><td>3.77</td><td>+1.90%</td><td>3.13</td><td>0.031</td><td>0.022</td></tr></tbody></table>
+<div class="cap">Table 1. Equal-weighted next-month return of the top minus the bottom quintile, per month,
+before costs; Newey-West t-statistics.</div></div>
+
+<p>SUR is the strongest signal both before and after the split, and the only one whose out-of-sample
+period is a genuine single test. Its rank IC is 0.048 one month ahead and still 0.017
+(t = 2.92) four months ahead, so the result does not hinge on a few days of release timing.</p>
+
+<div class="keep">
+<table><thead><tr><th>Variable</th><th>REV + controls</th><th>SUR + controls</th><th>Both + controls</th><th>Within industry</th></tr></thead><tbody><tr><td>REV</td><td>+1.46% <span class=t>(6.99)</span></td><td></td><td>+0.75% <span class=t>(3.59)</span></td><td>+0.87% <span class=t>(4.50)</span></td></tr><tr><td>SUR</td><td></td><td>+2.00% <span class=t>(12.24)</span></td><td>+1.75% <span class=t>(10.76)</span></td><td>+1.76% <span class=t>(12.48)</span></td></tr><tr><td>SIZE</td><td>−0.19% <span class=t>(−0.66)</span></td><td>−0.12% <span class=t>(−0.43)</span></td><td>−0.14% <span class=t>(−0.50)</span></td><td>−0.06% <span class=t>(−0.23)</span></td></tr><tr><td>BM</td><td>+0.56% <span class=t>(1.89)</span></td><td>+0.34% <span class=t>(1.17)</span></td><td>+0.46% <span class=t>(1.60)</span></td><td>+0.50% <span class=t>(1.97)</span></td></tr><tr><td>MOM</td><td>+0.96% <span class=t>(3.25)</span></td><td>+1.29% <span class=t>(4.36)</span></td><td>+1.04% <span class=t>(3.54)</span></td><td>+0.95% <span class=t>(3.64)</span></td></tr><tr><td>VOL</td><td>−0.57% <span class=t>(−1.17)</span></td><td>−0.46% <span class=t>(−0.97)</span></td><td>−0.48% <span class=t>(−1.00)</span></td><td>−0.94% <span class=t>(−2.57)</span></td></tr></tbody></table>
+<div class="cap">Table 2. Fama-MacBeth regressions of next-month returns on cross-sectional ranks scaled to
+[−0.5, 0.5]; average monthly coefficient (Newey-West t), 178 months. "Within industry"
+demeans returns and ranks by industry.</div></div>
+
+<p>Controlling for size, book-to-market, momentum and volatility leaves SUR at
++1.75% a month (t = 10.76); REV keeps
++0.75% (t = 3.59) next to it, so the two carry partly separate
+information. Against a Taiwan four-factor model built from the same data (MKT, SMB, HML, UMD from 2×3
+value-weighted sorts), the SUR spread has an alpha of
++19.4% a year (t = 9.64).</p>
+
+<figure><img src="../deep/event_car.png"></figure>
+<div class="cap">Figure 1. Cumulative abnormal return (stock minus equal-weighted universe) around the day a
+monthly revenue figure becomes usable, by decile of the release, 140,901 releases.</div>
+
+<p><b>Event study.</b> Most firms publish before the deadline, so much of the reaction happens before
+day 0 (top-minus-bottom decile +7.25%). But the spread widens by another
++2.45% over the next 20 trading days (t = 10.77) and
++5.38% over 60 (t = 11.50): the market under-reacts to revenue news,
+in the same way as post-earnings-announcement drift.</p>
+
+<h2>3. From a signal to a portfolio</h2>
+<div class="keep">
+<table><thead><tr><th>Portfolio (top 30, equal weight)</th><th>Period</th><th>CAGR</th><th>Sharpe</th>
+<th>Max DD</th><th>Excess vs equal-weight (t)</th></tr></thead><tbody><tr><td>Revenue surprise (SUR)</td><td>2012–22</td><td>19.8%</td><td>0.97</td><td>−34.8%</td><td>+10.2% (3.93)</td></tr><tr><td></td><td>2023–26</td><td>29.5%</td><td>1.14</td><td>−36.4%</td><td>+15.7% (2.98)</td></tr><tr><td>Revenue + momentum</td><td>2012–22</td><td>11.7%</td><td>0.55</td><td>−51.4%</td><td>+4.6% (1.09)</td></tr><tr><td></td><td>2023–26</td><td>21.0%</td><td>0.72</td><td>−52.4%</td><td>+11.8% (1.15)</td></tr><tr><td>Equal-weight universe</td><td>2012–22</td><td>9.0%</td><td>0.61</td><td>−32.6%</td><td>–</td></tr><tr><td></td><td>2023–26</td><td>12.5%</td><td>0.69</td><td>−31.2%</td><td>–</td></tr><tr><td>0050 ETF</td><td>2012–22</td><td>10.5%</td><td>0.71</td><td>−34.0%</td><td>+1.3% (0.35)</td></tr><tr><td></td><td>2023–26</td><td>39.0%</td><td>1.45</td><td>−27.5%</td><td>+22.7% (2.50)</td></tr></tbody></table>
+<div class="cap">Table 3. NT$250,000 account, monthly rebalance, fills at the next open; commission
+with a NT$20 minimum, 0.3% sell tax, 0.1% slippage per side; limit-locked opens not tradable. The
+equal-weight universe carries no costs.</div></div>
+
+<p>After costs, the SUR portfolio beats the equal-weighted market in both periods, with a four-factor alpha
+of +8.9% a year (t = 3.29). Turnover is high, about
+8.2× a year. It did <i>not</i> beat 0050 after 2022 (29.5% against
+39.0% a year), a period in which a cap-weighted index dominated by a few large firms
+beat every equal-weight portfolio in this study. The COMBO portfolio, the design I trade in a small personal
+account, has a four-factor alpha of +0.4% (t = 0.13).
+It has no reliable edge once factor exposures are removed.</p>
+
+<figure><img src="../deep/capacity.png"></figure>
+<div class="cap">Figure 2. Excess return over the equal-weight universe after square-root market impact,
+k · σ · √(Q/ADV) per trade on top of the costs above.</div>
+
+<p><b>Capacity.</b> SUR's edge comes from less liquid stocks. With an impact coefficient k = 1 its excess
+return reaches zero at about NT$12m, against
+NT$40m for COMBO. This is a strategy for a personal account, not a fund.</p>
+
+<h2>4. How much of this could be luck?</h2>
+<div class="keep">
+<table><thead><tr><th>Trials assumed</th><th>Expected best Sharpe by luck</th><th>COMBO Sharpe</th>
+<th>COMBO DSR</th><th>SUR Sharpe</th><th>SUR DSR</th></tr></thead><tbody><tr><td>13</td><td>0.399</td><td>0.350</td><td>27.6%</td><td>0.809</td><td>>99.9%</td></tr><tr><td>50</td><td>0.533</td><td>0.350</td><td>1.3%</td><td>0.809</td><td>>99.9%</td></tr><tr><td>100</td><td>0.592</td><td>0.350</td><td>0.2%</td><td>0.809</td><td>99.4%</td></tr></tbody></table>
+<div class="cap">Table 4. Deflated Sharpe Ratio (Bailey and López de Prado, 2014) of each monthly
+top-minus-bottom spread; Sharpe ratios are monthly. 13 signals were tried in the project; the larger
+counts allow for unrecorded ideas.</div></div>
+
+<p>COMBO, picked after its out-of-sample period had been seen, does not survive a realistic count of trials.
+SUR does, even at 100. Its out-of-sample probabilistic Sharpe ratio is above 99.9%.
+The first live COMBO list (November 2026, six of ten holdings memory-chip stocks) lost 15.9% against
+0050's 2.4% in three weeks. That is too short to judge, but a reminder that a 10-stock portfolio of
+correlated names is mostly noise.</p>
+
+<h2>5. Limitations</h2>
+<ul>
+<li>Revenue revisions overwrite the first-reported figure; release dates before 2026-04 are inferred from the
+deadline, so a late filer looks public too early.</li>
+<li>One out-of-sample period of 4 calendar years, dominated by a
+large-cap rally; one regime is not many.</li>
+<li>Fills at the open with fixed slippage; no tick-size or volume constraints beyond the impact model;
+bankrupt firms settled at their last close.</li>
+</ul>
+</body></html>

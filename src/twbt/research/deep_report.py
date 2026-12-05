@@ -181,7 +181,7 @@ def fig_capacity(n: dict, path: Path) -> None:
         ax.set_title(f"Top-{n['portfolio_n']} {_lc(NAMES[name])}", fontsize=10, color=INK,
                      loc="left")
     axes[0].set_ylabel("Excess vs equal-weight (%/yr)", fontsize=9, color=INK_2)
-    axes[0].legend(frameon=False, fontsize=8, labelcolor=INK_2)
+    axes[0].legend(frameon=False, fontsize=8, labelcolor=INK_2, loc="lower left")
     _save(fig, path)
 
 
