@@ -140,48 +140,63 @@ def fig_factors(factors: pd.DataFrame, spreads: dict, path: Path) -> None:
     _save(fig, path)
 
 
+def _lc(name: str) -> str:
+    """Lower-case the first letter only: 'Revenue surprise (SUR)' → 'revenue surprise (SUR)'."""
+    return name[:1].lower() + name[1:]
+
+
+def _capacities(n: dict) -> list[tuple[str, dict]]:
+    out = [(n["selected"], n["capacity"])]
+    if n.get("capacity_sur"):
+        out.append(("SUR", n["capacity_sur"]))
+    return [(k, c) for k, c in out if c.get("levels")]
+
+
 def fig_capacity(n: dict, path: Path) -> None:
-    cap = n["capacity"]
-    lv = cap["levels"]
-    if not lv:
+    caps = _capacities(n)
+    if not caps:
         return
-    x = np.array([r["aum"] for r in lv])
-    fig = plt.figure(figsize=(8, 3.6), dpi=150, facecolor=SURFACE)
-    ax = fig.subplots()
-    ks = sorted({k.split("_k")[1] for r in lv for k in r if k.startswith("net_excess_k")},
-                key=float)
-    for k, color in zip(ks, (BLUE, ORANGE), strict=False):
-        ax.plot(x, [r[f"net_excess_k{k}"] * 100 for r in lv], color=color, linewidth=2,
-                marker="o", markersize=4, label=f"impact coefficient k = {k}")
-    ax.axhline(0, color=INK_2, linewidth=0.8)
-    ax.set_xscale("log")
-    ax.set_xticks(x, [money(v).replace("NT$", "") for v in x], fontsize=8)
-    ax.minorticks_off()
-    _style(ax)
-    ax.set_xlabel("Assets under management (NT$)", fontsize=8, color=INK_2)
-    ax.set_ylabel("Excess vs equal-weight (%/yr)", fontsize=9, color=INK_2)
-    ax.legend(frameon=False, fontsize=8, labelcolor=INK_2)
-    ax.set_title("Excess return after square-root market impact", fontsize=10, color=INK,
-                 loc="left")
+    fig = plt.figure(figsize=(5 * len(caps), 3.6), dpi=150, facecolor=SURFACE)
+    axes = np.atleast_1d(fig.subplots(1, len(caps), sharey=True))
+    for ax, (name, cap) in zip(axes, caps, strict=True):
+        lv = cap["levels"]
+        x = np.array([r["aum"] for r in lv])
+        ks = sorted({k.split("_k")[1] for r in lv for k in r if k.startswith("net_excess_k")},
+                    key=float)
+        for k, color in zip(ks, (BLUE, ORANGE), strict=False):
+            ax.plot(x, [r[f"net_excess_k{k}"] * 100 for r in lv], color=color, linewidth=2,
+                    marker="o", markersize=4, label=f"impact coefficient k = {k}")
+        ax.axhline(0, color=INK_2, linewidth=0.8)
+        ax.set_xscale("log")
+        ax.set_xticks(x, [money(v).replace("NT$", "") for v in x], fontsize=7)
+        ax.minorticks_off()
+        _style(ax)
+        ax.set_xlabel("Assets under management (NT$)", fontsize=8, color=INK_2)
+        ax.set_title(f"Top-{n['portfolio_n']} {_lc(NAMES[name])}", fontsize=10, color=INK,
+                     loc="left")
+    axes[0].set_ylabel("Excess vs equal-weight (%/yr)", fontsize=9, color=INK_2)
+    axes[0].legend(frameon=False, fontsize=8, labelcolor=INK_2)
     _save(fig, path)
 
 
 def fig_equity(ports: dict, selected: str, split: str, top: int, path: Path) -> None:
-    fig = plt.figure(figsize=(10, 3.8), dpi=150, facecolor=SURFACE)
-    ax = fig.subplots()
-    for name, color in ((selected, BLUE), ("EQUAL", ORANGE), ("0050", AQUA)):
-        eq = ports[name].equity
-        eq = eq / eq.iloc[0]
-        ax.plot(eq.index, eq.values, color=color, linewidth=1.8,
-                label=f"{NAMES[name]}  {eq.iloc[-1]:.1f}x")
-    _log_axis(ax)
-    _style(ax)
-    ax.axvline(pd.Timestamp(split), color=GRID, linewidth=1.2, linestyle="--")
-    ax.text(pd.Timestamp(split), ax.get_ylim()[1], "  out-of-sample →", fontsize=8, color=INK_2,
-            va="top")
-    ax.legend(frameon=False, fontsize=8, labelcolor=INK_2, loc="upper left")
-    ax.set_title(f"Top-{top} {NAMES[selected].lower()} portfolio after costs vs baselines", fontsize=10,
-                 color=INK, loc="left")
+    names = [selected] + (["SUR"] if "SUR" in ports and selected != "SUR" else [])
+    fig = plt.figure(figsize=(6 * len(names), 3.8), dpi=150, facecolor=SURFACE)
+    axes = np.atleast_1d(fig.subplots(1, len(names), sharey=True))
+    for ax, sel in zip(axes, names, strict=True):
+        for name, color in ((sel, BLUE), ("EQUAL", ORANGE), ("0050", AQUA)):
+            eq = ports[name].equity
+            eq = eq / eq.iloc[0]
+            ax.plot(eq.index, eq.values, color=color, linewidth=1.6,
+                    label=f"{NAMES[name]}  {eq.iloc[-1]:.1f}x")
+        _log_axis(ax)
+        _style(ax)
+        ax.axvline(pd.Timestamp(split), color=GRID, linewidth=1.2, linestyle="--")
+        ax.text(pd.Timestamp(split), ax.get_ylim()[1], "  out-of-sample →", fontsize=8,
+                color=INK_2, va="top")
+        ax.legend(frameon=False, fontsize=8, labelcolor=INK_2, loc="upper left")
+        ax.set_title(f"Top-{top} {_lc(NAMES[sel])}, after costs", fontsize=10, color=INK,
+                     loc="left")
     _save(fig, path)
 
 
@@ -296,15 +311,18 @@ def _corr_table(n: dict) -> str:
 
 def _dsr_table(n: dict) -> str:
     mt = n["multiple_testing"]
-    rows = ["| Trials assumed | Expected best Sharpe from luck (monthly) | Observed Sharpe (monthly) "
-            "| Deflated Sharpe Ratio |", "|---:|---:|---:|---:|"]
+    sel = mt["selected"]
+    sur = mt.get("dsr_sur", {})
+    head = (f"| Trials assumed | Expected best Sharpe from luck (monthly) | {sel} Sharpe | {sel} DSR "
+            + ("| SUR Sharpe | SUR DSR |" if sur else "|"))
+    rows = [head, "|---:|---:|---:|---:|" + ("---:|---:|" if sur else "")]
     for k, d in mt["dsr"].items():
-        rows.append(f"| {k} | {num(d['sr0'], 3)} | {num(d['sr'], 3)} | {pct(d['dsr'])} |")
+        extra = f" {num(sur[k]['sr'], 3)} | {pct(sur[k]['dsr'])} |" if k in sur else ""
+        rows.append(f"| {k} | {num(d['sr0'], 3)} | {num(d['sr'], 3)} | {pct(d['dsr'])} |{extra}")
     return "\n".join(rows)
 
 
-def _capacity_table(n: dict) -> str:
-    cap = n["capacity"]
+def _capacity_table(cap: dict) -> str:
     ks = sorted({k.split("_k")[1] for r in cap["levels"] for k in r if k.startswith("drag_k")},
                 key=float)
     head = "| AUM | Median trade / ADV | Trades > 10% ADV | " + " | ".join(
@@ -316,6 +334,15 @@ def _capacity_table(n: dict) -> str:
         rows.append(f"| {money(r['aum'])} | {pct(r['median_participation'], 2)} | "
                     f"{pct(r['share_over_10pct_adv'], 1)} | {cells} |")
     return "\n".join(rows)
+
+
+def _capacity_section(n: dict) -> str:
+    parts = []
+    for name, cap in _capacities(n):
+        parts.append(f"**Top-{n['portfolio_n']} {_lc(NAMES[name])}** — gross excess over the "
+                     f"equal-weight universe {pct(cap.get('gross_excess'), 1, True)} a year.\n\n"
+                     + _capacity_table(cap))
+    return "\n\n".join(parts)
 
 
 # -- narrative -----------------------------------------------------------------------------
@@ -362,30 +389,58 @@ def _findings(n: dict) -> list[str]:
     out.append(f"**Against a Taiwan four-factor model** (MKT, SMB, HML, UMD built from the same data) "
                f"the REV spread has an alpha of {pct(a['alpha_annual'], 1, True)} a year "
                f"(t = {num(a['const']['t'])}); the tradable top-{n['portfolio_n']} "
-               f"{NAMES[sel].lower()} portfolio after costs has {pct(pa['alpha_annual'], 1, True)} "
-               f"(t = {num(pa['const']['t'])}, {sig(pa['const']['t'])}).")
+               f"{_lc(NAMES[sel])} portfolio after costs has {pct(pa['alpha_annual'], 1, True)} "
+               f"(t = {num(pa['const']['t'])}, {sig(pa['const']['t'])})"
+               + (f", the top-{n['portfolio_n']} SUR portfolio "
+                  f"{pct(n['portfolios']['SUR']['alpha']['full']['alpha_annual'], 1, True)} "
+                  f"(t = {num(n['portfolios']['SUR']['alpha']['full']['const']['t'])}, "
+                  f"{sig(n['portfolios']['SUR']['alpha']['full']['const']['t'])})."
+                  if "SUR" in n["portfolios"] and n["portfolios"]["SUR"].get("alpha") else "."))
+    # 5b. tradable portfolios vs both benchmarks
+    if "SUR" in n["portfolios"]:
+        out.append(_tradable_finding(n))
     # 6. multiple testing
     mt = n["multiple_testing"]
     d0 = mt["dsr"][str(len(mt["trials"]))]
     dmax = mt["dsr"][max(mt["dsr"], key=int)]
     out.append(f"**Multiple testing:** {len(mt['trials'])} signals were tried in this project. "
                f"The Deflated Sharpe Ratio of the {NAMES[mt['selected']].lower()} spread is "
-               f"{pct(d0['dsr'])} with {len(mt['trials'])} trials and {pct(dmax['dsr'])} even "
-               f"assuming {max(mt['dsr'], key=int)}.")
+               f"{pct(d0['dsr'])} with {len(mt['trials'])} trials and {pct(dmax['dsr'])} "
+               f"assuming {max(mt['dsr'], key=int)}"
+               + (f"; for SUR it is {pct(mt['dsr_sur'][str(len(mt['trials']))]['dsr'])} and "
+                  f"{pct(mt['dsr_sur'][max(mt['dsr'], key=int)]['dsr'])}." if mt.get("dsr_sur")
+                  else "."))
     # 7. capacity
-    cap = n["capacity"]
-    gross, be = cap.get("gross_excess"), cap.get("breakeven_k1.0")
-    head = (f"**Capacity:** the portfolio's full-period excess return over the equal-weight "
-            f"universe is {pct(gross, 1, True)} a year")
-    if _nan(gross) or gross <= 0:
-        out.append(head + "; there is no excess return for market impact to erode.")
-    elif be is None:  # inf is stored as null: never crosses zero on the grid
-        out.append(head + f"; with square-root market impact (k = 1) it stays positive up to "
-                   f"{money(cap['levels'][-1]['aum'])}, the largest size tested.")
-    else:
-        out.append(head + f"; with square-root market impact (k = 1) it falls to zero at "
-                   f"about {money(be)}.")
+    parts = []
+    for name, cap in _capacities(n):
+        gross, be = cap.get("gross_excess"), cap.get("breakeven_k1.0")
+        head = f"{_lc(NAMES[name])}: excess {pct(gross, 1, True)} a year before impact"
+        if _nan(gross) or gross <= 0:
+            parts.append(head + ", nothing for market impact to erode")
+        elif be is None:  # inf is stored as null: never crosses zero on the grid
+            parts.append(head + f", still positive at {money(cap['levels'][-1]['aum'])}")
+        else:
+            parts.append(head + f", zero at about {money(be)}")
+    if parts:
+        out.append("**Capacity** (square-root market impact, k = 1, excess over the equal-weight "
+                   "universe) — " + "; ".join(parts) + ". These are small-account strategies.")
     return out
+
+
+def _tradable_finding(n: dict) -> str:
+    p = n["portfolios"]["SUR"]
+    b = n["portfolios"]["0050"]
+    ex_is, ex_oos = p["vs_equal_is"], p["vs_equal_oos"]
+    beat = p["oos"]["cagr"] > b["oos"]["cagr"]
+    return (f"**A tradable version:** the top-{n['portfolio_n']} SUR portfolio, NT$"
+            f"{n['capital']:,.0f}, after costs, beat the equal-weight universe by "
+            f"{pct(ex_is['active_return'], 1, True)} a year in-sample (t = {num(ex_is['t'])}) and "
+            f"{pct(ex_oos['active_return'], 1, True)} out-of-sample (t = {num(ex_oos['t'])}). "
+            f"Out-of-sample it returned {pct(p['oos']['cagr'], 1)} a year against "
+            f"{pct(b['oos']['cagr'], 1)} for 0050"
+            + ("." if beat else
+               ": a cap-weighted index dominated by a few large companies did better in this "
+               "period than any equal-weight portfolio of smaller stocks here."))
 
 
 def render(n: dict) -> str:
@@ -443,6 +498,9 @@ The Deflated Sharpe Ratio (Bailey & López de Prado 2014) is the probability tha
 is above the best one luck alone would produce among that many trials, given the observed skew
 ({num(mt['dsr'][str(len(mt['trials']))]['skew'])}) and kurtosis ({num(mt['dsr'][str(len(mt['trials']))]['kurtosis'])}).
 The larger trial counts allow for ideas that were looked at but not recorded.
+SUR's own out-of-sample spread is a single pre-registered test, not one of many: its Probabilistic
+Sharpe Ratio (probability that the true out-of-sample Sharpe is above zero) is
+{pct(mt['sur_oos_psr'], 1)}.
 
 ## 3. Quintile spreads
 
@@ -516,7 +574,7 @@ cannot be held with a small account), which makes it a demanding benchmark.
 
 ![capacity](capacity.png)
 
-{_capacity_table(n)}
+{_capacity_section(n)}
 
 Extra cost per trade = k · σ · √(Q/ADV) · Q (square-root law; σ = 60-day daily volatility, ADV = 20-day
 average traded value, both before the trade), on top of the costs already in the backtest. k between
@@ -532,6 +590,11 @@ average traded value, both before the trade), on top of the costs already in the
 - A single out-of-sample period of {(pd.Timestamp(n['end']) - pd.Timestamp(n['split'])).days / 365.25:.1f} years, in which the
   value-weighted market returned {pct(fac['MKT']['oos']['mean'], 2, True)} a month; one market regime is not many.
 - The selected signal ({sel}) was not chosen blind; see section 2.
+- A company that filed after the deadline is treated as public on the deadline. Late filing is rare,
+  and a few days' timing error cannot produce the IC in months 2–4 after formation (section 5) or
+  the drift 20–60 trading days after the release (section 4).
+- SUR was first computed on real data on 2026-12-04, in a run that by accident saw only about the
+  first 470 stock codes (lost data cache). The definition was not changed after that run.
 """
 
 

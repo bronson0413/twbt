@@ -608,6 +608,9 @@ def run_deep(data: Data, cfg: DeepConfig, log: Callable[[str], None] = print) ->
         "selected": cfg.selected,
         "dsr": {str(n): deflated_sharpe(sel, n, var_sr)
                 for n in (len(TRIALS), *cfg.trial_sensitivity)},
+        # SUR also counts as one of the trials when it is judged on the full period
+        "dsr_sur": {str(n): deflated_sharpe(sp["SUR"]["spread"].to_numpy(), n, var_sr)
+                    for n in (len(TRIALS), *cfg.trial_sensitivity)},
         # SUR was pre-registered, so its out-of-sample spread is a single test
         "sur_oos_psr": probabilistic_sharpe(
             sp["SUR"]["spread"][sp["SUR"].index >= split].to_numpy()),
@@ -623,6 +626,10 @@ def run_deep(data: Data, cfg: DeepConfig, log: Callable[[str], None] = print) ->
     gross = numbers["portfolios"][cfg.selected]["vs_equal_full"]["active_return"]
     numbers["capacity"] = capacity(ports[cfg.selected], market, cfg.capital, cfg.aum,
                                    cfg.impact_k, gross)
+    if "SUR" in ports and cfg.selected != "SUR":
+        gross = numbers["portfolios"]["SUR"]["vs_equal_full"]["active_return"]
+        numbers["capacity_sur"] = capacity(ports["SUR"], market, cfg.capital, cfg.aum,
+                                           cfg.impact_k, gross)
     return DeepResult(cfg, numbers, panel, sp, fac, ports)
 
 
