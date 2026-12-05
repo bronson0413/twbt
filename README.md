@@ -7,48 +7,59 @@ rate-limited downloader, a point-in-time data layer, a daily event-driven backte
 and a research pipeline that writes its own reports. Every number in the reports is
 generated from data; none is typed by hand.
 
-**Question:** after Taiwan companies publish monthly revenue (a disclosure that is
-specific to Taiwan, due by the 10th of the next month), do the fast growers
-outperform over the following month? And can a small account actually trade it?
+**Question:** Taiwan-listed companies must publish monthly revenue by the 10th of the next month,
+a disclosure few other markets have. Does the market fully price it, or do stocks with good
+revenue news keep outperforming after a systematic investor could act? And can a small account
+actually trade it?
 
 ## Results in one screen
 
-Sample 2012-01 to 2026-10, about 800 stocks a month, including stocks that were later delisted.
-Out-of-sample (OOS) period starts 2023-01. Monthly Q5−Q1 is the top-minus-bottom quintile
-return spread, equal-weighted, before costs.
+From the [deep study](docs/deep/REPORT.md) (English, generated): 2012-01 to 2026-11, 179 monthly
+cross-sections of about 836 stocks each, delisted stocks included. Out-of-sample (OOS) starts
+2023-01. Q5−Q1 is the equal-weighted top-minus-bottom quintile return next month, before costs;
+t-statistics use Newey-West errors.
 
-| Signal | In-sample Q5−Q1 / month | t | OOS Q5−Q1 / month | t |
-|---|---:|---:|---:|---:|
-| Revenue growth (3-month YoY) | +1.18% | 4.63 | +1.66% | 3.78 |
-| Price momentum 12-1 | +0.76% | 2.19 | +1.81% | 3.12 |
-| Revenue + momentum (rank average) | +1.19% | 3.41 | +2.08% | 3.86 |
-| Value (B/P + E/P) | +0.30% | 0.95 | −0.37% | −0.45 |
-| Low volatility | +0.44% | 0.91 | −1.06% | −1.12 |
+| Signal | In-sample Q5−Q1 / month | t | OOS Q5−Q1 / month | t | Fama-MacBeth t, with controls |
+|---|---:|---:|---:|---:|---:|
+| **Revenue surprise (SUR), pre-registered** | +1.81% | 9.69 | +1.66% | 5.24 | 10.76 |
+| Revenue growth (3-month YoY) | +1.14% | 5.04 | +1.58% | 2.86 | 3.59 |
+| Price momentum 12-1 | +0.75% | 2.21 | +1.63% | 2.31 | – |
+| Revenue + momentum (the live design) | +1.17% | 3.77 | +1.90% | 3.13 | – |
+
+Fama-MacBeth controls are size, book-to-market, momentum and volatility, with REV and SUR entered
+together. The four-factor model (MKT, SMB, HML, UMD) is built from the same data.
 
 What this does and does not show:
 
-- **The signal is real.** Revenue growth and the combined score both rise
-  monotonically across quintiles. The combined spread holds within each of three
-  liquidity tiers (smallest t = 3.92) and within industries (t = 5.98). Q5 beat Q1 in
-  15 of 15 years.
-- **Trading it with NT$300k is a different matter.** A 10-stock version, net of
-  fees, tax and slippage, did *not* beat an equal-weighted universe in-sample
-  (COMBO: −9.9%/yr, t = −1.58). It looked strong OOS (+25.6%/yr, t = 1.88), but that
-  period was a strong bull market. Concentration noise and costs eat most of a
-  cross-sectional edge that is clear in a diversified 800-stock sort.
-- **Ten candidate signals were compared**, so a single t-stat needs to reach about 2.8
-  (Bonferroni) before it is more than the luckiest of ten.
-  All ten are reported, including the losers ([strategy search](docs/strategy/REPORT.md)).
-- **Live record.** The design was frozen on 2026-10-11, before its historical check was run.
-  The first live list was generated on 2026-11-06. Through 2026-11-25 it returned
-  **−15.9% vs. 0050 −2.4%**. That is three weeks, too short to mean anything either
-  way, and it is reported because it is the only truly out-of-sample number here.
+- **Revenue news is not fully priced.** SUR measures how much faster a company grew than it
+  usually does. Its definition was committed to git ([`1b32ac7`](../../commit/1b32ac7))
+  before it was computed on any real data, so its OOS test is a single test, not the best of many.
+  It survives the controls, works within industries (t = 12.48) and has a Deflated Sharpe Ratio of
+  99% even if 100 signals had been tried.
+- **The drift continues after the news is public.** In an event study, the top and bottom SUR
+  deciles move apart by a further 5.4% over the 60 trading days after the release becomes
+  usable (t = 11.5). The signal's rank IC stays positive for four months, so a few days' error in
+  the assumed release timing cannot explain it.
+- **A tradable version beats the equal-weighted market, but not 0050.** The top-30 SUR portfolio
+  with NT$250k, after fees, tax and slippage, beat the equal-weighted universe by +10.2%/yr
+  in-sample (t = 3.93) and +15.7%/yr OOS (t = 2.98). Its four-factor alpha is +8.9%/yr (t = 3.29).
+  But OOS it made 29.5%/yr against 39.0% for 0050, a cap-weighted index carried by a few large
+  companies.
+- **It only works small.** It trades less liquid stocks. With square-root market impact the
+  excess return reaches zero at about NT$12m (k = 1).
+- **The design actually traded so far is weaker.** Revenue + momentum (COMBO) was chosen after
+  its OOS period had been looked at. Its Deflated Sharpe Ratio is 28% with the project's 13 trials,
+  and as a tradable portfolio its four-factor alpha is about zero (t = 0.13).
+  **Live record:** the first list (2026-11-06, design frozen 2026-10-11) returned **−15.9% vs.
+  0050 −2.4%** through 2026-11-25. Six of its ten holdings were memory-chip stocks. Three weeks
+  is too short to mean anything either way, but it is the only truly out-of-sample number here.
 
-Reports (generated, Chinese): [research](docs/research/REPORT.md),
-[strategy search](docs/strategy/REPORT.md). The live and diagnostic reports are on the
-[`reports`](../../tree/reports) branch, regenerated by GitHub Actions.
+The earlier Chinese reports ([research](docs/research/REPORT.md),
+[strategy search](docs/strategy/REPORT.md)) add robustness checks: liquidity tiers, within-industry
+ranking, every year separately, and all ten candidate signals, losers included. Live orders and
+diagnostics are on the [`reports`](../../tree/reports) branch, regenerated by GitHub Actions.
 
-![equity](docs/research/equity.png)
+![equity](docs/deep/equity.png)
 
 ## Correctness: what would have inflated this backtest, and how it is handled
 
@@ -86,6 +97,7 @@ src/twbt/
   engine/      engine.py  costs.py  context.py  market.py  metrics.py
   strategies/  revenue_momentum.py  momentum.py  combo.py  ...
   research/    factor.py  study.py  search.py  stats.py (Newey-West, PSR/DSR)  deep.py  report.py  audit.py
+  live.py      monthly orders, list risk (volatility, beta, effective number of bets), holdings status
 ```
 
 ## Reproduce
@@ -128,6 +140,8 @@ own [historical check](../../blob/reports/plan/REPORT.md).
 ## Limitations
 
 - Revenue restatements have no version history; only the latest value is kept.
+- Release dates before 2026-04 are not observed: revenue counts as public on the deadline, so a
+  late filer would look public too early (late filing is rare).
 - Cash dividends are credited on the ex-date, before dividend tax and NHI surcharge.
 - Fills are at the open plus a fixed slippage; tick sizes and volume are not modelled.
 - Delisted stocks are settled at the last close, which is optimistic for bankruptcies.
