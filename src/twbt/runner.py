@@ -54,9 +54,9 @@ class Settings:
         if self.strategy_name == "equal":
             return equal_weight(min_avg_value=self.min_avg_value)
         if self.strategy_name.upper() in SEARCH_ONLY:
-            from .research.search import candidates
+            from .research.search import designs
             from .strategies import top_n
-            f = candidates()[self.strategy_name.upper()]
+            f = designs()[self.strategy_name.upper()]
             return top_n(f, self.top_n, self.min_avg_value, self.excluded,
                          name=self.strategy_name)
         if self.strategy_name in ("combo", "momentum"):

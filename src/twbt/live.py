@@ -20,7 +20,7 @@ import pandas as pd
 from .data.query import Data
 from .engine import MarketData
 from .engine.context import Context
-from .research.search import LABELS, candidates
+from .research.search import LABELS, designs
 from .strategies import top_n
 
 
@@ -34,7 +34,7 @@ def target(data: Data, strategy: str, n: int, capital: float,
     t = len(market.dates) - 1
     ctx = Context(market, t)
     ctx.revenue_asof = max(ctx.date, today_ts)
-    scorer = candidates()[strategy]
+    scorer = designs()[strategy]
     weights = top_n(scorer, n, min_avg_value, name=strategy, top_value=top_value,
                     keep_rank=keep_rank, held=held or ())(ctx)
     scores = scorer(ctx)

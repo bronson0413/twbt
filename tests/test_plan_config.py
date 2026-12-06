@@ -20,3 +20,9 @@ def test_plan_reads_config(tmp_path):
          mock.patch("twbt.cli.Data", lambda path: None):
         cli.main(["plan", "--config", str(cfg), "--out", str(tmp_path)])
     assert (seen["plan"].selected, seen["plan"].n, seen["plan"].keep_rank) == ("MOM", 7, 20)
+
+
+def test_designs_add_sur_without_changing_the_search():
+    from twbt.research.search import candidates, designs
+
+    assert "SUR" in designs() and "SUR" not in candidates() and len(candidates()) == 10

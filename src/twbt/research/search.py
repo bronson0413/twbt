@@ -54,7 +54,7 @@ LABELS = {
     "REV": "月營收成長", "MOM": "價格動能 12-1", "COMBO": "營收 + 動能",
     "VALUE": "價值（B/P + E/P）", "QUALITY": "品質（ROE）", "YIELD": "現金殖利率",
     "LOWVOL": "低波動", "INST": "外資 + 投信買超", "QV": "品質 + 價值",
-    "ALL": "六因子綜合", "EQUAL": "全體等權重（不計成本）", BENCHMARK: "0050（參考）",
+    "ALL": "六因子綜合", "SUR": "月營收驚喜", "EQUAL": "全體等權重（不計成本）", BENCHMARK: "0050（參考）",
 }
 DEFINITIONS = {
     "REV": "最近 3 個已公布月份營收合計 ÷ 去年同期 − 1",
@@ -67,6 +67,7 @@ DEFINITIONS = {
     "INST": "外資 + 投信 20 日買賣超股數 ÷ 20 日成交股數",
     "QV": "QUALITY 與 VALUE 的百分位排名平均",
     "ALL": "REV、MOM、VALUE、QUALITY、LOWVOL、INST 的百分位排名平均",
+    "SUR": "單月營收年增（對數）比過去 12 個月平均高多少，除以其標準差（下限 0.02）",
 }
 
 
@@ -89,6 +90,19 @@ def candidates() -> dict[str, Callable[[Context], pd.Series]]:
         "QV": rank_combo([quality_scores, value_scores]),
         "ALL": rank_combo([rev, mom, value_scores, quality_scores, lowvol_scores, inst_scores]),
     }
+
+
+def designs() -> dict[str, Callable[[Context], pd.Series]]:
+    """Signals a trading design (`twbt plan` / `twbt live`) may use.
+
+    The search's ten candidates plus SUR, the revenue-surprise signal that was
+    pre-registered for the deep study. SUR is deliberately not added to
+    ``candidates()``: the strategy search and its multiple-testing count stay
+    as they were run.
+    """
+    from ..strategies.surprise import sur_scores
+
+    return {**candidates(), "SUR": sur_scores}
 
 
 @dataclass

@@ -16,7 +16,7 @@ from ..engine.context import Context
 from ..engine.schedule import monthly_on_or_after
 from ..strategies import eligible
 from ..strategies.combo import rank_top
-from .search import candidates
+from .search import designs
 
 
 def ratio_summary(data: Data) -> str:
@@ -54,7 +54,7 @@ def picks(data: Data, name: str, start: str, end: str, n: int = 30,
     market = MarketData.from_data(data, start, end, benchmarks=())
     days = market.dates[(market.dates >= pd.Timestamp(start)) & (market.dates <= pd.Timestamp(end))]
     sched = monthly_on_or_after(days, 11)
-    scorer = candidates()[name]
+    scorer = designs()[name]
     uni = data.sql("SELECT stock_id, stock_name, market, industry, delisted_date FROM universe")
     uni = uni.set_index("stock_id")
     tri = market.tri

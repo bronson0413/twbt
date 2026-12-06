@@ -33,7 +33,7 @@ from ..engine.context import Context
 from ..engine.costs import ZERO_COST
 from ..engine.schedule import monthly_on_or_after
 from ..strategies import buy_and_hold, eligible, top_n
-from .search import candidates
+from .search import DEFINITIONS, LABELS, designs
 from .study import active_stats, curve_stats, split_curve
 
 BENCHMARK = "0050"
@@ -77,7 +77,7 @@ def check(data: Data, plan: Plan, log=print) -> dict:
     days = market.dates[(market.dates >= pd.Timestamp(plan.start))
                         & (market.dates <= pd.Timestamp(end))]
     schedule = monthly_on_or_after(days, plan.rebalance_day)
-    f = candidates()[plan.selected]
+    f = designs()[plan.selected]
 
     def bt(strategy, costs):
         return run_backtest(strategy, market, plan.start, end, schedule,
@@ -143,7 +143,8 @@ def render(o: dict) -> str:
         "",
         "## 設計（固定，不依結果調整）",
         "",
-        f"- 訊號：{p['selected']}（近 3 個月營收年增 ＋ 12-1 個月價格動能，百分位排名平均）",
+        f"- 訊號：{p['selected']}（{LABELS.get(p['selected'], p['selected'])}："
+        f"{DEFINITIONS.get(p['selected'], '')}）",
         f"- 股票池：120 日平均成交值前 {p['top_value']} 大，20 日均成交值 ≥ 1,000 萬，排除建材營造",
         f"- 持股：{p['n']} 檔等權重，資金 {p['capital']:,.0f} 元，零股",
         f"- 緩衝：持股仍在前 {p['keep_rank']} 名就續抱，只補空出的名額",

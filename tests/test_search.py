@@ -249,3 +249,14 @@ def test_replicate_runs_and_writes_report(search_dir, tmp_path):
     save(o, tmp_path / "rep")
     text = (tmp_path / "rep" / "REPORT.md").read_text(encoding="utf-8")
     assert "重現 FinLab" in text
+
+
+def test_plan_check_runs_with_sur(search_dir, tmp_path):
+    from twbt.research.plan import Plan, check, save
+
+    plan = Plan(selected="SUR", start="2019-01-01", split="2022-01-01", top_value=60, n=5,
+                keep_rank=10, min_avg_value=0)
+    out = check(Data(search_dir), plan, log=lambda m: None)
+    save(out, tmp_path / "plan")
+    text = (tmp_path / "plan" / "REPORT.md").read_text(encoding="utf-8")
+    assert "月營收驚喜" in text and "nan" not in text.lower()
