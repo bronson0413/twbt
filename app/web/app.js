@@ -250,6 +250,164 @@ function render() {
   };
 }
 
+// ---------- market indicators ----------
+// Status labels appear only where the threshold has a published source (noted per card);
+// every other card shows where today's value sits in its own recent history.
+function pctRank(arr, x) {
+  const v = arr.filter((a) => a != null && isFinite(a));
+  if (!v.length || x == null) return null;
+  return v.filter((a) => a <= x).length / v.length;
+}
+function breadthSeries() {                // share of stocks above their 60-day average, by day
+  const codes = Object.keys(M.closes), n = M.dates.length, out = [];
+  for (let t = 59; t < n; t++) {
+    let above = 0, total = 0;
+    for (const c of codes) {
+      const s = M.closes[c];
+      if (s[t] == null) continue;
+      const w = s.slice(t - 59, t + 1).filter((x) => x != null);
+      if (w.length < 50) continue;
+      const m = w.reduce((a, b) => a + b, 0) / w.length;
+      total++; if (s[t] > m) above++;
+    }
+    out.push([M.dates[t], total ? above / total : null]);
+  }
+  return out;
+}
+function biasSeries() {                   // index vs its 60-day average
+  const out = [];
+  for (let t = 59; t < M.index.length; t++) {
+    const w = M.index.slice(t - 59, t + 1);
+    out.push([M.index_dates[t], M.index[t] / (w.reduce((a, b) => a + b, 0) / 60) - 1]);
+  }
+  return out;
+}
+function foreign5() {
+  const f = M.flows || [], out = [];
+  for (let i = 4; i < f.length; i++) out.push([f[i].date, f.slice(i - 4, i + 1).reduce((a, r) => a + r.foreign, 0)]);
+  return out;
+}
+
+function gauge({ min, max, zones = [], marker, lines = [], ticks = [] }) {
+  const P = (x) => Math.max(0, Math.min(100, ((x - min) / (max - min || 1)) * 100));
+  const track = zones.length
+    ? zones.map((z) => `<span class="z-${z.tone}" style="width:${(P(z.to) - P(z.from)).toFixed(2)}%"></span>`).join("")
+    : `<span class="z-none" style="width:100%"></span>`;
+  return `<div class="gauge"><div class="track">${track}</div>
+    ${lines.map((l) => `<i class="line" style="left:${P(l).toFixed(2)}%"></i>`).join("")}
+    ${marker == null ? "" : `<i class="marker" style="left:${P(marker).toFixed(2)}%"></i>`}
+    </div><div class="ticks">${ticks.map((t) => `<span style="left:${P(t.at).toFixed(2)}%">${esc(t.label)}</span>`).join("")}</div>`;
+}
+
+function historyCard({ title, series, fmt, unit = "", desc, src, window = 120 }) {
+  // no published threshold: show the value against its own recent range, no status label
+  const s = series.filter((r) => r[1] != null).slice(-window);
+  if (!s.length) return "";
+  const vals = s.map((r) => r[1]), last = vals[vals.length - 1];
+  const lo = Math.min(...vals), hi = Math.max(...vals), rank = pctRank(vals, last);
+  return `<section class="card ic">
+    <div class="ic-head"><h3>${esc(title)}</h3><span class="sub">${md(s[s.length - 1][0])}</span></div>
+    <div class="val num">${fmt(last)}<small>${esc(unit)}</small></div>
+    ${gauge({ min: lo, max: hi, marker: last, ticks: [{ at: lo, label: `最低 ${fmt(lo)}` }, { at: hi, label: `最高 ${fmt(hi)}` }] })}
+    <div class="desc">近 ${s.length} 個交易日中排第 ${Math.round(rank * 100)} 百分位（0 = 最低、100 = 最高）。${esc(desc)}</div>
+    <div class="src">沒有公認的安全／過熱門檻，所以不標狀態。資料：${esc(src)}</div>
+  </section>`;
+}
+
+function renderIndicators() {
+  const I = M.ind || {}, cards = [];
+
+  // 1. TAIEX VIX: 20 / 30 are the conventional levels quoted for VIX-style indices
+  const vix = (I.vix || []);
+  if (vix.length) {
+    const [d, v] = vix[vix.length - 1], prev = vix.length > 1 ? vix[vix.length - 2][1] : null;
+    const st = v < 20 ? ["平靜", "calm"] : v <= 30 ? ["警戒", "warn"] : ["恐慌", "alert"];
+    const hi = Math.max(50, ...vix.map((r) => r[1])), lo = Math.min(10, ...vix.map((r) => r[1]));
+    cards.push(`<section class="card ic">
+      <div class="ic-head"><h3>恐慌指數（台指 VIX）</h3><span class="chip t-${st[1]}">${st[0]}</span></div>
+      <div class="val num">${v.toFixed(2)}<small>${prev ? (v >= prev ? "▲" : "▼") + Math.abs(v - prev).toFixed(2) : ""}・${md(d)}</small></div>
+      ${gauge({ min: lo, max: hi, marker: v, zones: [{ from: lo, to: 20, tone: "calm" }, { from: 20, to: 30, tone: "warn" }, { from: 30, to: hi, tone: "alert" }],
+        ticks: [{ at: lo, label: lo.toFixed(0) }, { at: 20, label: "20" }, { at: 30, label: "30" }, { at: hi, label: hi.toFixed(0) }] })}
+      ${spark(vix.slice(-120).map((r) => r[1]), 320, 44)}
+      <div class="desc">期交所用台指選擇權報價算出的「市場預期未來 30 天波動」，越高代表越緊張。</div>
+      <div class="src">門檻：低於 20 偏樂觀、高於 30 恐慌，是 VIX 類指數的市場慣用標準（源自美股 VIX）。資料：臺灣期貨交易所</div>
+    </section>`);
+  }
+
+  // 2. NDC business-cycle signal: official five-colour bands (9–16 / 17–22 / 23–31 / 32–37 / 38–45)
+  const sig = I.signal || [];
+  if (sig.length) {
+    const [ym, score, light] = sig[sig.length - 1];
+    const bands = [[9, 16, "blue", "藍燈・低迷"], [17, 22, "yblue", "黃藍燈・注意"], [23, 31, "green", "綠燈・穩定"],
+                   [32, 37, "yred", "黃紅燈・注意"], [38, 45, "red", "紅燈・熱絡"]];
+    const b = bands.find((x) => score >= x[0] && score <= x[1]) || bands[2];
+    cards.push(`<section class="card ic">
+      <div class="ic-head"><h3>景氣對策信號（國發會）</h3><span class="chip t-${b[2]}">${b[3]}</span></div>
+      <div class="val num">${score}<small>分・${esc(ym.replace("-", " 年 "))} 月・${esc(light)}燈</small></div>
+      ${gauge({ min: 9, max: 45, marker: score, zones: bands.map((x, i) => ({ from: i ? bands[i - 1][1] : 9, to: x[1], tone: x[2] })),
+        ticks: [{ at: 9, label: "9" }, { at: 16.5, label: "17" }, { at: 22.5, label: "23" }, { at: 31.5, label: "32" }, { at: 37.5, label: "38" }, { at: 45, label: "45" }] })}
+      <div class="desc">9 項經濟指標（含股價、出口、工業生產等）各給 1–5 分加總，每月 27 日前後公布上個月的分數，反映的是整體景氣，不是股市本身。</div>
+      <div class="src">門檻：國發會官方燈號區間。資料：國家發展委員會「景氣指標及燈號」</div>
+    </section>`);
+  }
+
+  // 3. Whole-market margin maintenance ratio (official) against the 120 % call line
+  const keep = I.keep || [];
+  if (keep.length) {
+    const [d, v] = keep[keep.length - 1];
+    const hi = Math.max(250, ...keep.map((r) => r[1]));
+    cards.push(`<section class="card ic">
+      <div class="ic-head"><h3>融資維持率（全市場）</h3><span class="sub">${md(d)}</span></div>
+      <div class="val num">${v.toFixed(2)}<small>%・距追繳線 ${(v - 120).toFixed(1)} 個百分點</small></div>
+      ${gauge({ min: 100, max: hi, marker: v, lines: [120], ticks: [{ at: 100, label: "100%" }, { at: hi, label: hi.toFixed(0) + "%" }] })}
+      <div class="sub">虛線＝個人帳戶追繳線 120%</div>
+      ${spark(keep.slice(-120).map((r) => r[1]), 320, 44)}
+      <div class="desc">證交所公布的全市場信用交易整戶擔保維持率。個人帳戶低於 120% 才會被追繳（2026/11/24 起，之前是 130%）。這是全市場平均，不代表任何一個帳戶的狀況；看盤軟體的估算常比官方數字低很多。</div>
+      <div class="src">追繳線：證券商融資融券業務規定。沒有公認的「全市場安全線」，所以不標狀態。資料：臺灣證券交易所臺股儀表板</div>
+    </section>`);
+  }
+
+  // 4. Put/call ratio: interpretations conflict, so the value is shown without a label
+  const pcr = I.pcr || [];
+  if (pcr.length) {
+    const s = pcr.slice(-120), [d, vol, oi] = s[s.length - 1];
+    const ois = s.map((r) => r[2]), lo = Math.min(...ois), hi = Math.max(...ois);
+    cards.push(`<section class="card ic">
+      <div class="ic-head"><h3>選擇權 Put/Call 比</h3><span class="sub">${md(d)}</span></div>
+      <div class="val num">${oi.toFixed(1)}<small>%（未平倉）・成交量比 ${vol.toFixed(1)}%</small></div>
+      ${gauge({ min: lo, max: hi, marker: oi, lines: lo < 100 && hi > 100 ? [100] : [], ticks: [{ at: lo, label: `最低 ${lo.toFixed(0)}` }, { at: hi, label: `最高 ${hi.toFixed(0)}` }] })}
+      <div class="desc">台指選擇權賣權（Put）÷ 買權（Call）。解讀說法互相矛盾：一派認為選擇權賣方多是法人，未平倉比大於 100% 代表趨勢偏多；另一派認為比值大於 1 代表看空情緒較濃。</div>
+      <div class="src">因為解讀有分歧，不標狀態，只顯示數值和近期區間。資料：臺灣期貨交易所</div>
+    </section>`);
+  }
+
+  // 5–8: no published thresholds
+  cards.push(historyCard({ title: "市場寬度", series: breadthSeries(), fmt: (x) => (x * 100).toFixed(0), unit: "% 站上 60 日均線",
+    desc: "全部上市股票裡，收盤價高於自己 60 日均線的比例。比例低代表多數股票在跌，不只是權值股。", src: "臺灣證券交易所每日收盤行情（自行計算）" }));
+  cards.push(historyCard({ title: "指數乖離", series: biasSeries(), fmt: (x) => (x > 0 ? "+" : "") + (x * 100).toFixed(1), unit: "% 相對 60 日均線",
+    desc: "加權指數距離自己 60 日平均價的百分比。", src: "臺灣證券交易所（自行計算）", window: 250 }));
+  cards.push(historyCard({ title: "成交值", series: (I.turnover || []), fmt: (x) => nf0.format(x / 1e8), unit: " 億元",
+    desc: "上市股票當日成交金額，代表市場交易熱度。", src: "臺灣證券交易所每日市場成交資訊", window: 250 }));
+  cards.push(historyCard({ title: "外資近 5 日買賣超", series: foreign5(), fmt: (x) => (x > 0 ? "+" : "") + nf0.format(x / 1e8), unit: " 億元",
+    desc: "外資及陸資最近 5 個交易日的買賣超合計。", src: "臺灣證券交易所三大法人買賣金額統計（自行計算）", window: 60 }));
+
+  $("#ind-cards").innerHTML = cards.join("") || `<p class="hint">指標資料還沒產生，下一次收盤更新後就會出現。</p>`;
+}
+
+function bindTabs() {
+  let tab = "main";
+  try { tab = localStorage.getItem(KEY + ".tab") || "main"; } catch { /* ignore */ }
+  const show = (t) => {
+    document.querySelectorAll(".tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === t)));
+    $("#main").hidden = t !== "main"; $("#ind").hidden = t !== "ind";
+    try { localStorage.setItem(KEY + ".tab", t); } catch { /* ignore */ }
+    if (t === "ind" && M) renderIndicators();
+  };
+  document.querySelectorAll(".tabs button").forEach((b) => { b.onclick = () => show(b.dataset.tab); });
+  show(tab);
+  return show;
+}
+
 // ---------- settings ----------
 function groupNames() {
   return [...new Set(state.holdings.map((h) => h.group || "未分類"))];
@@ -321,11 +479,13 @@ function bindSettings() {
 // ---------- boot ----------
 async function boot() {
   bindSettings();
+  const showTab = bindTabs();
   try {
     const r = await fetch("market.json", { cache: "no-cache" });
     if (!r.ok) throw new Error(r.status);
     M = await r.json();
     render();
+    if (!$("#ind").hidden) showTab("ind");
   } catch (e) {
     $("#asof").textContent = "抓不到市場資料（" + e.message + "），請稍後再試。";
   }

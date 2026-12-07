@@ -19,6 +19,10 @@
   </div>
   <button class="icon" id="open-settings" aria-label="設定持股">設定</button>
 </header>
+<nav class="tabs" role="tablist">
+  <button role="tab" data-tab="main" aria-selected="true">持股</button>
+  <button role="tab" data-tab="ind" aria-selected="false">市場指標</button>
+</nav>
 
 <main id="main">
   <section id="summary" class="card"></section>
@@ -36,6 +40,12 @@
   </section>
   <section id="news" class="card"></section>
   <footer class="foot" id="foot"></footer>
+</main>
+
+<main id="ind" hidden>
+  <p class="hint ind-intro">每張卡片：目前數值、量尺上的位置、資料來源。只有門檻有公認出處的指標才標狀態；其他只顯示它在近期歷史中的位置。</p>
+  <div id="ind-cards"></div>
+  <footer class="foot">資料：臺灣證券交易所、臺灣期貨交易所、國家發展委員會（政府資料開放授權條款）。僅供參考，不是投資建議。</footer>
 </main>
 
 <dialog id="settings">

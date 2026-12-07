@@ -16,12 +16,15 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import html
+import io
 import json
 import re
 import time
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
+import zipfile
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 
@@ -201,6 +204,78 @@ def parse_rss(xml: bytes, limit: int = 8) -> list[dict]:
     return items[:limit]
 
 
+def parse_vix_txt(text: str) -> dict[str, float]:
+    """TAIFEX monthly file: 'YYYYMMDD<TAB>13450000<TAB>42.46<TAB>42.46' per trading day."""
+    out = {}
+    for line in text.splitlines():
+        m = re.match(r"\s*(\d{8})\s+\d+\s+([\d.]+)", line)
+        if m:
+            d = m.group(1)
+            out[f"{d[:4]}-{d[4:6]}-{d[6:]}"] = float(m.group(2))
+    return out
+
+
+def parse_pc_ratio(page: str) -> dict[str, list[float]]:
+    """TAIFEX TXO put/call page: date → [volume ratio %, open-interest ratio %]."""
+    out = {}
+    for row in re.findall(r"<tr[^>]*>(.*?)</tr>", page, re.S):
+        cells = [html.unescape(re.sub(r"<[^>]+>", "", c)).strip()
+                 for c in re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", row, re.S)]
+        if len(cells) >= 7 and re.fullmatch(r"\d{4}/\d{1,2}/\d{1,2}", cells[0]):
+            y, m, d = (int(x) for x in cells[0].split("/"))
+            vol, oi = num(cells[3]), num(cells[6])
+            if vol is not None and oi is not None:
+                out[f"{y:04d}-{m:02d}-{d:02d}"] = [vol, oi]
+    return out
+
+
+def parse_keep_trend(payload: dict) -> dict[str, float]:
+    """TWSE dashboard BFIJ3U_TREND: whole-market account maintenance ratio (%), official."""
+    if payload.get("stat") != "OK":
+        return {}
+    return {f"{r['date'][:4]}-{r['date'][4:6]}-{r['date'][6:]}": float(r["keepRate"])
+            for r in payload.get("data", []) if r.get("keepRate") is not None}
+
+
+def parse_fmtqik(payload: dict) -> dict[str, float]:
+    """TWSE monthly market summary: date → total traded value (NT$)."""
+    out = {}
+    for t in _tables(payload):
+        cd, cv = _col(t["fields"], "日期"), _col(t["fields"], "成交金額")
+        if cd is None or cv is None:
+            continue
+        for row in t["data"]:
+            d, v = roc_date(row[cd]), num(row[cv])
+            if d and v:
+                out[d] = v
+    return out
+
+
+def parse_ndc_signal(csv_text: str) -> list[list]:
+    """NDC 景氣指標與燈號.csv → [[YYYY-MM, score, light], ...] (official monthly signal)."""
+    lines = csv_text.lstrip("\ufeff").splitlines()
+    head = [h.strip('"') for h in lines[0].split(",")]
+    ci, cs, cl = head.index("Date"), head.index("景氣對策信號綜合分數"), head.index("景氣對策信號")
+    out = []
+    for line in lines[1:]:
+        f = [x.strip('"') for x in line.split(",")]
+        if len(f) <= max(ci, cs, cl) or not re.fullmatch(r"\d{6}", f[ci]):
+            continue
+        score = num(f[cs])
+        if score is None:
+            continue
+        out.append([f"{f[ci][:4]}-{f[ci][4:]}", int(score), f[cl]])
+    return out
+
+
+def merge_series(old: list | None, new: dict, keep: int = 750) -> list:
+    """Date-keyed history kept as [[date, *values], ...]; new values replace old ones."""
+    m = {r[0]: r[1:] for r in (old or [])}
+    for d, v in new.items():
+        m[d] = v if isinstance(v, list) else [v]
+    return [[d, *m[d]] for d in sorted(m)][-keep:]
+
+
 # -- history ------------------------------------------------------------------
 
 def merge(prev: dict | None, day: dict, flows: dict | None) -> dict:
@@ -239,6 +314,72 @@ def fetch_day(d: dt.date) -> dict | None:
 def fetch_flows(d: dt.date) -> dict | None:
     s = d.strftime("%Y%m%d")
     return parse_bfi82u(get_json(f"{TWSE}/fund/BFI82U?type=day&dayDate={s}&response=json"))
+
+
+def fetch_indicators(prev: dict | None, today: dt.date, log=print) -> dict:
+    """Sentiment inputs, each from its official source. A failed source keeps its old history."""
+    ind = dict((prev or {}).get("ind", {}))
+    first = not ind
+
+    def attempt(name, fn):
+        try:
+            fn()
+        except Exception as e:  # noqa: BLE001 - one source down must not stop the update
+            log(f"indicator {name} unavailable: {e}")
+
+    def vix():
+        months = {today.replace(day=1)}
+        for k in range(1, 3 if not first else 6):
+            months.add((today.replace(day=1) - dt.timedelta(days=28 * k)).replace(day=1))
+        got = {}
+        for mth in sorted(months):
+            url = ("https://www.taifex.com.tw/file/taifex/Dailydownload/vix/log2data/"
+                   f"{mth:%Y%m}new.txt")
+            try:
+                raw = get(url, retries=2)
+            except Exception:  # noqa: BLE001 - next month's file may not exist yet
+                continue
+            got.update(parse_vix_txt(raw.decode("utf-8", "replace")))
+        if got:
+            ind["vix"] = merge_series(ind.get("vix"), got)
+
+    def pcr():
+        page = get("https://www.taifex.com.tw/cht/3/pcRatio").decode("utf-8", "replace")
+        got = parse_pc_ratio(page)
+        if got:
+            ind["pcr"] = merge_series(ind.get("pcr"), got)
+
+    def keep():
+        got = parse_keep_trend(get_json(f"{TWSE}/marginTrading/BFIJ3U_TREND?response=json"))
+        if got:
+            ind["keep"] = merge_series(ind.get("keep"), got)
+
+    def turnover():
+        months = [today.replace(day=1)]
+        if first:
+            m = today.replace(day=1)
+            for _ in range(12):
+                m = (m - dt.timedelta(days=1)).replace(day=1)
+                months.append(m)
+        got = {}
+        for mth in months:
+            got.update(parse_fmtqik(get_json(f"{TWSE}/afterTrading/FMTQIK?date={mth:%Y%m}01"
+                                              "&response=json")))
+        if got:
+            ind["turnover"] = merge_series(ind.get("turnover"), got)
+
+    def signal():
+        meta = json.loads(get("https://data.gov.tw/api/v2/rest/dataset/6099").decode("utf-8"))
+        url = meta["result"]["distribution"][0]["resourceDownloadUrl"]
+        z = zipfile.ZipFile(io.BytesIO(get(url)))
+        rows = parse_ndc_signal(z.read("景氣指標與燈號.csv").decode("utf-8-sig"))
+        if rows:
+            ind["signal"] = rows[-36:]
+
+    for name, fn in (("vix", vix), ("pcr", pcr), ("keep", keep), ("turnover", turnover),
+                     ("signal", signal)):
+        attempt(name, fn)
+    return ind
 
 
 def load_prev(src: str | None) -> dict | None:
@@ -284,7 +425,8 @@ def build(prev: dict | None, today: dt.date, log=print) -> dict:
         if r["title"] not in seen:
             seen.add(r["title"])
             uniq.append(r)
-    return {**hist, "exdiv": [r for r in exdiv if r["date"] >= today.isoformat()],
+    ind = fetch_indicators(prev, today, log)
+    return {**hist, "ind": ind, "exdiv": [r for r in exdiv if r["date"] >= today.isoformat()],
             "news": uniq[:20], "updated": dt.datetime.now(TPE).isoformat(timespec="minutes"),
             "source": "臺灣證券交易所 OpenData（政府資料開放授權條款）；新聞：Google News"}
 
@@ -306,6 +448,8 @@ def main() -> None:
           f"{len(data['news'])} news")
     print("latest flows:", data["flows"][-1] if data["flows"] else "none")
     print("next ex-dividend:", data["exdiv"][:3])
+    for k, v in data.get("ind", {}).items():
+        print(f"indicator {k}: {len(v)} rows, latest {v[-1] if v else None}")
 
 
 if __name__ == "__main__":

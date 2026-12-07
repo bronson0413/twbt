@@ -76,3 +76,26 @@ def test_merge_aligns_by_date_and_is_idempotent():
     again = bm.merge(h, dict(d2, closes={"A": 12.0, "C": 5.0}), None)
     assert again["dates"] == h["dates"] and again["closes"]["A"] == [10.0, 12.0]
     assert again["index"] == [1.0, 2.0] and len(again["flows"]) == 1
+
+
+def test_indicator_parsers():
+    vix = bm.parse_vix_txt("交易日期\t時間\t指數\t平均\n--------\n"
+                           "20261201\t13450000\t\t\t42.46\t\t42.46\n"
+                           "20261204\t13450000\t\t\t42.77\t\t42.76\n")
+    assert vix == {"2026-12-01": 42.46, "2026-12-04": 42.77}
+    page = """<table><tr><th>日期</th><th>賣權成交量</th><th>買權成交量</th>
+      <th>買賣權成交量比率%</th><th>賣權未平倉量</th><th>買權未平倉量</th><th>買賣權未平倉量比率%</th></tr>
+      <tr><td>2026/12/7</td><td>118,282</td><td>148,921</td><td>79.43</td><td> 68,712</td>
+      <td> 125,246</td><td>54.86</td></tr></table>"""
+    assert bm.parse_pc_ratio(page) == {"2026-12-07": [79.43, 54.86]}
+    keep = bm.parse_keep_trend({"stat": "OK", "data": [{"date": "20261204", "keepRate": 181.64}]})
+    assert keep == {"2026-12-04": 181.64}
+    fm = bm.parse_fmtqik({"stat": "OK", "fields": ["日期", "成交股數", "成交金額", "成交筆數",
+                                                    "發行量加權股價指數", "漲跌點數"],
+                          "data": [["115/11/02", "1", "799,687,507,911", "1", "44,920.14", "-1"]]})
+    assert fm == {"2026-11-02": 799687507911.0}
+    csv = ('"Date","領先指標綜合指數","景氣對策信號綜合分數","景氣對策信號"\n'
+           "198201,12.3,-,-\n202609,144.8,41,紅\n202610,147.7,40,紅\n")
+    assert bm.parse_ndc_signal(csv) == [["2026-09", 41, "紅"], ["2026-10", 40, "紅"]]
+    hist = bm.merge_series([["2026-12-01", 1.0]], {"2026-12-01": 2.0, "2026-12-02": [3.0, 4.0]})
+    assert hist == [["2026-12-01", 2.0], ["2026-12-02", 3.0, 4.0]]
