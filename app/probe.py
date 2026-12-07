@@ -1,15 +1,21 @@
 """Temporary: locate the data sources for the indicator cards."""
+import io
 import json
 import re
 import urllib.request
+import zipfile
 
 UA = {"User-Agent": "twbt-app-probe"}
 
 
-def get(u):
+def raw(u):
     req = urllib.request.Request(u, headers=UA)
-    with urllib.request.urlopen(req, timeout=40) as r:
-        return r.read().decode("utf-8", "replace")
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return r.read()
+
+
+def get(u):
+    return raw(u).decode("utf-8", "replace")
 
 
 def show(label, fn):
@@ -20,28 +26,27 @@ def show(label, fn):
         print("ERR", label, e)
 
 
-def dist():
+def margin_js():
+    js = get("https://www.twse.com.tw/dashboard/js/credit-margin.js")
+    out = []
+    for m in re.finditer(r"response=json", js):
+        out.append(js[max(0, m.start() - 400): m.end() + 100].replace("\n", " "))
+    return "\n---\n".join(out)
+
+
+def ndc_zip():
     r = json.loads(get("https://data.gov.tw/api/v2/rest/dataset/6099"))["result"]
-    return json.dumps(r.get("distribution"), ensure_ascii=False, indent=0)
-
-
-def margin_page():
-    base = "https://www.twse.com.tw/dashboard/zh/credit/"
-    h = get(base + "margin.html")
-    out = ["scripts: " + " ".join(re.findall(r'<script[^>]+src="([^"]+)"', h))]
-    out += sorted(set(re.findall(r'["\']([^"\']*(?:json|api|rwd|\.csv)[^"\']*)["\']', h)))[:40]
-    for s in re.findall(r'<script[^>]+src="([^"]+)"', h)[:8]:
-        u = s if s.startswith("http") else (
-            "https://www.twse.com.tw" + s if s.startswith("/") else base + s)
-        try:
-            js = get(u)
-            hits = sorted(set(re.findall(
-                r'["\'`]([^"\'`\s]*(?:json|/api/|rwd/|dashboard/)[^"\'`\s]*)["\'`]', js)))
-            out.append(f"{u}: {hits[:30]}")
-        except Exception as e:
-            out.append(f"ERR {u} {e}")
+    url = r["distribution"][0]["resourceDownloadUrl"]
+    z = zipfile.ZipFile(io.BytesIO(raw(url)))
+    out = [str(z.namelist())]
+    for n in z.namelist()[:3]:
+        b = z.read(n)
+        txt = b.decode("utf-8-sig", "replace")
+        lines = txt.splitlines()
+        out.append(f"{n}: {len(lines)} lines")
+        out += lines[:2] + lines[-3:]
     return "\n".join(out)
 
 
-show("datagov distribution", dist)
-show("dashboard margin", margin_page)
+show("margin js", margin_js)
+show("ndc zip", ndc_zip)
