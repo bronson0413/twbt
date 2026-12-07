@@ -1,7 +1,6 @@
 """Temporary: locate the data sources for the indicator cards."""
 import io
 import json
-import re
 import urllib.request
 import zipfile
 
@@ -21,32 +20,22 @@ def get(u):
 def show(label, fn):
     try:
         print("==", label)
-        print(fn()[:4000])
+        print(fn()[:3500])
     except Exception as e:
         print("ERR", label, e)
 
 
-def margin_js():
-    js = get("https://www.twse.com.tw/dashboard/js/credit-margin.js")
-    out = []
-    for m in re.finditer(r"response=json", js):
-        out.append(js[max(0, m.start() - 400): m.end() + 100].replace("\n", " "))
-    return "\n---\n".join(out)
+B = "https://www.twse.com.tw/rwd/zh/marginTrading/"
+show("BFIJ3U", lambda: get(B + "BFIJ3U?response=json"))
+show("BFIJ3U_TREND", lambda: get(B + "BFIJ3U_TREND?response=json"))
+show("MI_MARGN_TREND", lambda: get(B + "MI_MARGN_TREND?response=json")[:1500])
 
 
-def ndc_zip():
+def ndc():
     r = json.loads(get("https://data.gov.tw/api/v2/rest/dataset/6099"))["result"]
-    url = r["distribution"][0]["resourceDownloadUrl"]
-    z = zipfile.ZipFile(io.BytesIO(raw(url)))
-    out = [str(z.namelist())]
-    for n in z.namelist()[:3]:
-        b = z.read(n)
-        txt = b.decode("utf-8-sig", "replace")
-        lines = txt.splitlines()
-        out.append(f"{n}: {len(lines)} lines")
-        out += lines[:2] + lines[-3:]
-    return "\n".join(out)
+    z = zipfile.ZipFile(io.BytesIO(raw(r["distribution"][0]["resourceDownloadUrl"])))
+    lines = z.read("景氣指標與燈號.csv").decode("utf-8-sig").splitlines()
+    return "\n".join(lines[:2] + lines[-4:])
 
 
-show("margin js", margin_js)
-show("ndc zip", ndc_zip)
+show("ndc signal csv", ndc)
