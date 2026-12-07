@@ -9,7 +9,7 @@ combines this file with holdings that never leave the phone.
 
 History (closes for every listed security, index levels, institutional flows)
 is carried forward from the previously published file; when there is none, the
-last ~100 calendar days are fetched once.
+last ~190 calendar days are fetched once.
 """
 
 from __future__ import annotations
@@ -254,7 +254,7 @@ def load_prev(src: str | None) -> dict | None:
 
 def build(prev: dict | None, today: dt.date, log=print) -> dict:
     have = set(prev.get("dates", [])) if prev else set()
-    start = today - dt.timedelta(days=100 if not have else 10)
+    start = today - dt.timedelta(days=190 if not have else 10)  # 120 trading days on a first run
     hist = prev
     d = start
     while d <= today:
