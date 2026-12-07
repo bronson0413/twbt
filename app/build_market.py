@@ -268,6 +268,45 @@ def parse_ndc_signal(csv_text: str) -> list[list]:
     return out
 
 
+def parse_t86(payload: dict) -> dict[str, list[float]]:
+    """TWSE daily institutional trading by security (shares).
+
+    code → [foreign buy, foreign sell, foreign net, trust buy, trust sell, trust net,
+            dealer net, total net]; foreign excludes foreign dealers, as TWSE reports it.
+    """
+    if payload.get("stat") != "OK":
+        return {}
+    out = {}
+    for t in _tables(payload):
+        f = t["fields"]
+        ci = _col(f, "證券代號")
+        names = ("外陸資買進股數(不含外資自營商)", "外陸資賣出股數(不含外資自營商)",
+                 "外陸資買賣超股數(不含外資自營商)", "投信買進股數", "投信賣出股數",
+                 "投信買賣超股數", "自營商買賣超股數", "三大法人買賣超股數")
+        # exact names: "自營商買賣超股數" is also a substring of "外資自營商買賣超股數"
+        cols = [next((i for i, x in enumerate(f) if x.strip() == n), None) for n in names]
+        if ci is None or any(c is None for c in cols):
+            continue
+        for row in t["data"]:
+            vals = [num(row[c]) or 0.0 for c in cols]
+            out[str(row[ci]).strip()] = vals
+    return out
+
+
+def merge_inst(prev: dict | None, date: str, rows: dict, keep: int = 10) -> dict:
+    """Today's full rows, plus the last `keep` days of foreign / trust / dealer net per code."""
+    prev = prev or {}
+    dates = sorted(set(prev.get("dates", [])) | {date})[-keep:]
+    old = {c: dict(zip(prev.get("dates", []), v, strict=False))
+           for c, v in prev.get("hist", {}).items()}
+    for c, r in rows.items():
+        old.setdefault(c, {})[date] = [r[2], r[5], r[6]]
+    hist = {c: [m.get(d) for d in dates] for c, m in old.items()
+            if any(m.get(d) is not None for d in dates)}
+    today = rows if date == dates[-1] else prev.get("today", {})
+    return {"date": dates[-1], "today": today, "dates": dates, "hist": hist}
+
+
 def merge_series(old: list | None, new: dict, keep: int = 750) -> list:
     """Date-keyed history kept as [[date, *values], ...]; new values replace old ones."""
     m = {r[0]: r[1:] for r in (old or [])}
@@ -376,8 +415,23 @@ def fetch_indicators(prev: dict | None, today: dt.date, log=print) -> dict:
         if rows:
             ind["signal"] = rows[-36:]
 
+    def inst():
+        cur = (prev or {}).get("inst")
+        have = set((cur or {}).get("dates", []))
+        days = [d for d in (prev or {}).get("dates", [])][-10:] if not have else []
+        days = sorted(set(days) | {today.isoformat()})
+        for d in days:
+            if d in have:
+                continue
+            rows = parse_t86(get_json(f"{TWSE}/fund/T86?date={d.replace('-', '')}"
+                                      "&selectType=ALLBUT0999&response=json"))
+            if rows:
+                cur = merge_inst(cur, d, rows)
+        if cur:
+            ind["_inst"] = cur
+
     for name, fn in (("vix", vix), ("pcr", pcr), ("keep", keep), ("turnover", turnover),
-                     ("signal", signal)):
+                     ("signal", signal), ("inst", inst)):
         attempt(name, fn)
     return ind
 
@@ -425,8 +479,10 @@ def build(prev: dict | None, today: dt.date, log=print) -> dict:
         if r["title"] not in seen:
             seen.add(r["title"])
             uniq.append(r)
-    ind = fetch_indicators(prev, today, log)
-    return {**hist, "ind": ind, "exdiv": [r for r in exdiv if r["date"] >= today.isoformat()],
+    ind = fetch_indicators({**(prev or {}), "dates": hist["dates"]}, today, log)
+    inst = ind.pop("_inst", (prev or {}).get("inst"))
+    return {**hist, "ind": ind, "inst": inst,
+            "exdiv": [r for r in exdiv if r["date"] >= today.isoformat()],
             "news": uniq[:20], "updated": dt.datetime.now(TPE).isoformat(timespec="minutes"),
             "source": "臺灣證券交易所 OpenData（政府資料開放授權條款）；新聞：Google News"}
 
@@ -448,6 +504,10 @@ def main() -> None:
           f"{len(data['news'])} news")
     print("latest flows:", data["flows"][-1] if data["flows"] else "none")
     print("next ex-dividend:", data["exdiv"][:3])
+    if data.get("inst"):
+        i = data["inst"]
+        print(f"institutional by stock: {i['date']}, {len(i['today'])} codes, "
+              f"{len(i['dates'])} days of history, 2881 → {i['today'].get('2881')}")
     for k, v in data.get("ind", {}).items():
         print(f"indicator {k}: {len(v)} rows, latest {v[-1] if v else None}")
 

@@ -180,6 +180,34 @@ function spark(arr, w = 320, h = 64) {
     stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`;
 }
 
+// institutional trading for one holding (TWSE T86, shares → 張)
+function lots(x) {
+  const v = x / 1000, a = Math.abs(v);
+  const t = a >= 10 ? nf0.format(Math.round(a)) : a.toFixed(a >= 1 ? 1 : 2).replace(/\.?0+$/, "") || "0";
+  return (v > 0 ? "+" : v < 0 ? "−" : "") + t;
+}
+function instLine(code) {
+  const I = M.inst;
+  if (!I || !I.today || !I.today[code]) return "";
+  const [fb, fs, fn, tb, ts, tn, dn, tot] = I.today[code];
+  const h = (I.hist && I.hist[code]) || [];
+  let streak = 0;
+  for (let i = h.length - 1; i >= 0; i--) {
+    const v = h[i] && h[i][0];
+    if (!v) break;
+    const sg = Math.sign(v);
+    if (!streak || Math.sign(streak) === sg) streak += sg; else break;
+  }
+  const stale = I.date !== M.dates[M.dates.length - 1] ? `（${md(I.date)}）` : "";
+  const b = (x) => `<b class="${cls(x)}">${lots(x)}</b>`;
+  return `<details class="inst">
+    <summary>法人${stale}：外資 ${b(fn)}・投信 ${b(tn)}・自營 ${b(dn)} 張${Math.abs(streak) >= 2 ? `<span class="streak">外資連${streak > 0 ? "買" : "賣"} ${Math.abs(streak)} 天</span>` : ""}</summary>
+    <div>外資（不含外資自營商）買進 ${lots(fb).replace("+", "")} 張、賣出 ${lots(fs).replace("+", "")} 張</div>
+    <div>投信 買進 ${lots(tb).replace("+", "")} 張、賣出 ${lots(ts).replace("+", "")} 張</div>
+    <div>自營商 買賣超 ${lots(dn)} 張・三大法人合計 ${b(tot)} 張</div>
+  </details>`;
+}
+
 function render() {
   if (!M) return;
   const P = positions(), G = groups(P.rows, P.total), mk = marketView();
@@ -209,6 +237,7 @@ function render() {
       <div class="px num ${cls(r.chg)}">${px(r.last)} <span class="sub ${cls(r.chg)}">${pct(r.chg)}</span></div>
       <div class="meta">${nf0.format(r.shares)} 股・佔 ${(r.w * 100).toFixed(1)}%${r.fresh ? "" : "・今日無成交"}</div>
       <div class="meta right num">今日 <b class="${cls(r.dayPL)}">${signed(r.dayPL)}</b>・未實現 <b class="${cls(r.uplPct)}">${pct(r.uplPct, 1)}</b></div>
+      ${instLine(r.code)}
       <div class="bar"><i style="width:${(r.w * 100).toFixed(1)}%"></i></div>
     </div>`).join("") : `<div class="empty">尚未設定。</div>`) +
     (G.length > 1 ? `<table class="out"><tr><th>類別</th><th>佔比</th><th>目標</th></tr>` + G.map((g) =>
@@ -299,18 +328,37 @@ function gauge({ min, max, zones = [], marker, lines = [], ticks = [] }) {
     </div><div class="ticks">${ticks.map((t) => `<span style="left:${P(t.at).toFixed(2)}%">${esc(t.label)}</span>`).join("")}</div>`;
 }
 
-function historyCard({ title, series, fmt, unit = "", desc, src, window = 120 }) {
-  // no published threshold: show the value against its own recent range, no status label
+function quantile(vals, q) {
+  const v = [...vals].sort((x, y) => x - y);
+  const i = (v.length - 1) * q, lo = Math.floor(i), hi = Math.ceil(i);
+  return v[lo] + (v[hi] - v[lo]) * (i - lo);
+}
+// Statistical position only: the lowest / highest 10% of the card's own recent history.
+// It says how unusual today is, not whether it is safe; the card says so.
+const LOW_Q = 0.10, HIGH_Q = 0.90, MIN_OBS = 20;
+function relState(vals, x) {
+  if (vals.length < MIN_OBS) return { text: "資料累積中", tone: "none", zones: [] };
+  const lo = Math.min(...vals), hi = Math.max(...vals);
+  const q1 = quantile(vals, LOW_Q), q9 = quantile(vals, HIGH_Q);
+  const zones = [{ from: lo, to: q1, tone: "calm" }, { from: q1, to: q9, tone: "none" }, { from: q9, to: hi, tone: "warn" }];
+  const st = x <= q1 ? ["偏低", "calm"] : x >= q9 ? ["偏高", "warn"] : ["正常", "none"];
+  return { text: st[0], tone: st[1], zones, q1, q9 };
+}
+const RULE = `標示依據：排在近期最低 ${LOW_Q * 100}% 標「偏低」、最高 ${100 - HIGH_Q * 100}% 標「偏高」，其餘「正常」。這是和自己過去比的統計位置，不是安全或危險的門檻。`;
+
+function historyCard({ title, series, fmt, unit = "", desc, low, high, src, window = 120 }) {
   const s = series.filter((r) => r[1] != null).slice(-window);
   if (!s.length) return "";
   const vals = s.map((r) => r[1]), last = vals[vals.length - 1];
   const lo = Math.min(...vals), hi = Math.max(...vals), rank = pctRank(vals, last);
+  const st = relState(vals, last);
+  const meaning = st.text === "偏低" ? low : st.text === "偏高" ? high : "";
   return `<section class="card ic">
-    <div class="ic-head"><h3>${esc(title)}</h3><span class="sub">${md(s[s.length - 1][0])}</span></div>
-    <div class="val num">${fmt(last)}<small>${esc(unit)}</small></div>
-    ${gauge({ min: lo, max: hi, marker: last, ticks: [{ at: lo, label: `最低 ${fmt(lo)}` }, { at: hi, label: `最高 ${fmt(hi)}` }] })}
-    <div class="desc">近 ${s.length} 個交易日中排第 ${Math.round(rank * 100)} 百分位（0 = 最低、100 = 最高）。${esc(desc)}</div>
-    <div class="src">沒有公認的安全／過熱門檻，所以不標狀態。資料：${esc(src)}</div>
+    <div class="ic-head"><h3>${esc(title)}</h3><span class="chip t-${st.tone}">${st.text}</span></div>
+    <div class="val num">${fmt(last)}<small>${esc(unit)}・${md(s[s.length - 1][0])}</small></div>
+    ${gauge({ min: lo, max: hi, marker: last, zones: st.zones, ticks: [{ at: lo, label: `最低 ${fmt(lo)}` }, { at: hi, label: `最高 ${fmt(hi)}` }] })}
+    <div class="desc">${esc(desc)}近 ${s.length} 個交易日中排第 ${Math.round(rank * 100)} 百分位。${meaning ? `<br><b>${st.text}代表：</b>${esc(meaning)}` : ""}</div>
+    <div class="src">${RULE} 資料：${esc(src)}</div>
   </section>`;
 }
 
@@ -356,14 +404,15 @@ function renderIndicators() {
   if (keep.length) {
     const [d, v] = keep[keep.length - 1];
     const hi = Math.max(250, ...keep.map((r) => r[1]));
+    const kst = relState(keep.slice(-120).map((r) => r[1]), v);
     cards.push(`<section class="card ic">
-      <div class="ic-head"><h3>融資維持率（全市場）</h3><span class="sub">${md(d)}</span></div>
+      <div class="ic-head"><h3>融資維持率（全市場）</h3><span class="chip t-${kst.tone}">${kst.text}</span></div>
       <div class="val num">${v.toFixed(2)}<small>%・距追繳線 ${(v - 120).toFixed(1)} 個百分點</small></div>
       ${gauge({ min: 100, max: hi, marker: v, lines: [120], ticks: [{ at: 100, label: "100%" }, { at: hi, label: hi.toFixed(0) + "%" }] })}
       <div class="sub">虛線＝個人帳戶追繳線 120%</div>
       ${spark(keep.slice(-120).map((r) => r[1]), 320, 44)}
       <div class="desc">證交所公布的全市場信用交易整戶擔保維持率。個人帳戶低於 120% 才會被追繳（2026/11/24 起，之前是 130%）。這是全市場平均，不代表任何一個帳戶的狀況；看盤軟體的估算常比官方數字低很多。</div>
-      <div class="src">追繳線：證券商融資融券業務規定。沒有公認的「全市場安全線」，所以不標狀態。資料：臺灣證券交易所臺股儀表板</div>
+      <div class="src">追繳線：證券商融資融券業務規定。沒有公認的「全市場安全線」，右上標示是統計位置：${RULE} 資料：臺灣證券交易所臺股儀表板（${md(d)}）</div>
     </section>`);
   }
 
@@ -372,24 +421,25 @@ function renderIndicators() {
   if (pcr.length) {
     const s = pcr.slice(-120), [d, vol, oi] = s[s.length - 1];
     const ois = s.map((r) => r[2]), lo = Math.min(...ois), hi = Math.max(...ois);
+    const pst = relState(ois, oi);
     cards.push(`<section class="card ic">
-      <div class="ic-head"><h3>選擇權 Put/Call 比</h3><span class="sub">${md(d)}</span></div>
+      <div class="ic-head"><h3>選擇權 Put/Call 比</h3><span class="chip t-${pst.tone}">${pst.text}</span></div>
       <div class="val num">${oi.toFixed(1)}<small>%（未平倉）・成交量比 ${vol.toFixed(1)}%</small></div>
-      ${gauge({ min: lo, max: hi, marker: oi, lines: lo < 100 && hi > 100 ? [100] : [], ticks: [{ at: lo, label: `最低 ${lo.toFixed(0)}` }, { at: hi, label: `最高 ${hi.toFixed(0)}` }] })}
+      ${gauge({ min: lo, max: hi, marker: oi, zones: pst.zones, lines: lo < 100 && hi > 100 ? [100] : [], ticks: [{ at: lo, label: `最低 ${lo.toFixed(0)}` }, { at: hi, label: `最高 ${hi.toFixed(0)}` }] })}
       <div class="desc">台指選擇權賣權（Put）÷ 買權（Call）。解讀說法互相矛盾：一派認為選擇權賣方多是法人，未平倉比大於 100% 代表趨勢偏多；另一派認為比值大於 1 代表看空情緒較濃。</div>
-      <div class="src">因為解讀有分歧，不標狀態，只顯示數值和近期區間。資料：臺灣期貨交易所</div>
+      <div class="src">解讀有分歧，右上只標統計位置，不判斷多空：${RULE} 資料：臺灣期貨交易所（${md(d)}）</div>
     </section>`);
   }
 
   // 5–8: no published thresholds
   cards.push(historyCard({ title: "市場寬度", series: breadthSeries(), fmt: (x) => (x * 100).toFixed(0), unit: "% 站上 60 日均線",
-    desc: "全部上市股票裡，收盤價高於自己 60 日均線的比例。比例低代表多數股票在跌，不只是權值股。", src: "臺灣證券交易所每日收盤行情（自行計算）" }));
+    desc: "全部上市股票裡，收盤價高於自己 60 日均線的比例。", low: "大部分股票都跌到均線以下，是全面性的弱，不只是權值股。", high: "大部分股票都在均線以上，是全面性的強。", src: "臺灣證券交易所每日收盤行情（自行計算）" }));
   cards.push(historyCard({ title: "指數乖離", series: biasSeries(), fmt: (x) => (x > 0 ? "+" : "") + (x * 100).toFixed(1), unit: "% 相對 60 日均線",
-    desc: "加權指數距離自己 60 日平均價的百分比。", src: "臺灣證券交易所（自行計算）", window: 250 }));
+    desc: "加權指數距離自己 60 日平均價的百分比。", low: "指數跌得比平常深。", high: "指數漲得比平常急。", src: "臺灣證券交易所（自行計算）", window: 250 }));
   cards.push(historyCard({ title: "成交值", series: (I.turnover || []), fmt: (x) => nf0.format(x / 1e8), unit: " 億元",
-    desc: "上市股票當日成交金額，代表市場交易熱度。", src: "臺灣證券交易所每日市場成交資訊", window: 250 }));
+    desc: "上市股票當日成交金額。", low: "交易比平常冷清。", high: "交易比平常熱絡。", src: "臺灣證券交易所每日市場成交資訊", window: 250 }));
   cards.push(historyCard({ title: "外資近 5 日買賣超", series: foreign5(), fmt: (x) => (x > 0 ? "+" : "") + nf0.format(x / 1e8), unit: " 億元",
-    desc: "外資及陸資最近 5 個交易日的買賣超合計。", src: "臺灣證券交易所三大法人買賣金額統計（自行計算）", window: 60 }));
+    desc: "外資及陸資最近 5 個交易日的買賣超合計。", low: "外資賣超的規模比平常大。", high: "外資買超的規模比平常大。", src: "臺灣證券交易所三大法人買賣金額統計（自行計算）", window: 60 }));
 
   $("#ind-cards").innerHTML = cards.join("") || `<p class="hint">指標資料還沒產生，下一次收盤更新後就會出現。</p>`;
 }

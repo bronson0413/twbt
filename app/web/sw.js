@@ -1,5 +1,5 @@
 // Offline shell; market.json is always fetched fresh when online, cached copy otherwise.
-const CACHE = "twapp-v2";
+const CACHE = "twapp-v3";
 const SHELL = ["./", "index.html", "style.css", "app.js", "manifest.webmanifest", "icon-192.png",
                "icon-512.png"];
 
