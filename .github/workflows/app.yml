@@ -36,6 +36,8 @@ jobs:
         run: |
           mkdir -p site
           cp app/web/* site/
+          # cache-bust: phones keep old app.js / style.css otherwise
+          sed -i "s/__V__/${GITHUB_SHA::7}/g" site/index.html site/sw.js
           python app/build_market.py --out site \
             --prev "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/market.json"
       - uses: actions/configure-pages@v5
