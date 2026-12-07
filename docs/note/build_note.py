@@ -199,8 +199,8 @@ equal-weight universe carries no costs.</div></div>
 of {pct(sur_a['alpha_annual'], 1)} a year (t = {t(sur_a['const']['t'])}). Turnover is high, about
 {sur_p['turnover']:.1f}× a year. It did <i>not</i> beat 0050 after 2022 ({pct(sur_p['oos']['cagr'], 1, False)} against
 {pct(b['oos']['cagr'], 1, False)} a year), a period in which a cap-weighted index dominated by a few large firms
-beat every equal-weight portfolio in this study. The COMBO portfolio, the design I trade in a small personal
-account, has a four-factor alpha of {pct(combo_a['alpha_annual'], 1)} (t = {t(combo_a['const']['t'])}).
+beat every equal-weight portfolio in this study. The COMBO portfolio, the design behind the monthly live list
+published by the repository (tracked on paper, not traded), has a four-factor alpha of {pct(combo_a['alpha_annual'], 1)} (t = {t(combo_a['const']['t'])}).
 It has no reliable edge once factor exposures are removed.</p>
 
 <figure><img src="../deep/capacity.png"></figure>
@@ -221,7 +221,7 @@ counts allow for unrecorded ideas.</div></div>
 
 <p>COMBO, picked after its out-of-sample period had been seen, does not survive a realistic count of trials.
 SUR does, even at 100. Its out-of-sample probabilistic Sharpe ratio is {prob(mt['sur_oos_psr']).replace('>', 'above ')}.
-The first live COMBO list (November 2026, six of ten holdings memory-chip stocks) lost 15.9% against
+The first live COMBO list (November 2026, tracked on paper; six of ten holdings memory-chip stocks) lost 15.9% against
 0050's 2.4% in three weeks. That is too short to judge, but a reminder that a 10-stock portfolio of
 correlated names is mostly noise.</p>
 

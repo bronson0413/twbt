@@ -48,11 +48,11 @@ What this does and does not show:
   companies.
 - **It only works small.** It trades less liquid stocks. With square-root market impact the
   excess return reaches zero at about NT$12m (k = 1).
-- **The design actually traded so far is weaker.** Revenue + momentum (COMBO) was chosen after
+- **The design used for the monthly live list is weaker.** Revenue + momentum (COMBO) was chosen after
   its OOS period had been looked at. Its Deflated Sharpe Ratio is 28% with the project's 13 trials,
   and as a tradable portfolio its four-factor alpha is about zero (t = 0.13).
-  **Live record:** the first list (2026-11-06, design frozen 2026-10-11) returned **−15.9% vs.
-  0050 −2.4%** through 2026-11-25. Six of its ten holdings were memory-chip stocks. Three weeks
+  **Live (paper) record:** the first monthly list, published 2026-11-06 with the design frozen
+  2026-10-11 and not traded with real money, returned **−15.9% vs. 0050 −2.4%** through 2026-11-25. Six of its ten holdings were memory-chip stocks. Three weeks
   is too short to mean anything either way, but it is the only truly out-of-sample number here.
 
 The earlier Chinese reports ([research](docs/research/REPORT.md),
@@ -135,7 +135,7 @@ to the `reports` branch. It also writes the monthly orders for the live design.
 5. Optional: Settings → Pages → *Deploy from a branch* → `reports` turns the reports into
    a small website.
 
-This is a research tool, not advice. The design that is traded here underperformed 0050 in its
+This is a research tool, not advice. The design used for the live list here underperformed 0050 in its
 own [historical check](../../blob/reports/plan/REPORT.md).
 
 ## Limitations
