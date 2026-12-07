@@ -54,3 +54,20 @@ jobs:
     steps:
       - id: deploy
         uses: actions/deploy-pages@v4
+
+  verify:
+    needs: deploy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the live site serves this version
+        run: |
+          base="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}"
+          sleep 20
+          v="${GITHUB_SHA::7}"
+          curl -fsS "$base/?check=$RANDOM" -o index.html
+          grep -o "App 版本 [0-9a-f]*" index.html || true
+          grep -q "App 版本 $v" index.html || { echo "::error::live index.html is not $v"; exit 1; }
+          curl -fsS "$base/app.js?v=$v" | grep -c "function instLine" || { echo "::error::app.js lacks instLine"; exit 1; }
+          curl -fsS "$base/market.json?check=$RANDOM" | python3 -c "
+          import json,sys; m=json.load(sys.stdin); i=m.get('inst') or {}
+          print('inst date', i.get('date'), 'codes', len(i.get('today',{})), {c: i.get('today',{}).get(c) for c in ('0050','006208','00923','2891','2881')})"
