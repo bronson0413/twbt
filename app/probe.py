@@ -1,4 +1,5 @@
 """Temporary: locate the data sources for the indicator cards."""
+import json
 import re
 import urllib.request
 
@@ -14,26 +15,33 @@ def get(u):
 def show(label, fn):
     try:
         print("==", label)
-        print(fn()[:3000])
+        print(fn()[:4000])
     except Exception as e:
         print("ERR", label, e)
 
 
-show("datagov api 6099", lambda: get("https://data.gov.tw/api/v2/rest/dataset/6099"))
-show("twse dashboard raw", lambda: get("https://www.twse.com.tw/dashboard/zh/index.html"))
+def dist():
+    r = json.loads(get("https://data.gov.tw/api/v2/rest/dataset/6099"))["result"]
+    return json.dumps(r.get("distribution"), ensure_ascii=False, indent=0)
 
 
-def dash_js():
-    h = get("https://www.twse.com.tw/dashboard/zh/index.html")
-    out = []
-    for s in re.findall(r'<script[^>]+src="([^"]+)"', h)[:6]:
-        u = s if s.startswith("http") else "https://www.twse.com.tw" + (s if s.startswith("/") else "/dashboard/zh/" + s)
+def margin_page():
+    base = "https://www.twse.com.tw/dashboard/zh/credit/"
+    h = get(base + "margin.html")
+    out = ["scripts: " + " ".join(re.findall(r'<script[^>]+src="([^"]+)"', h))]
+    out += sorted(set(re.findall(r'["\']([^"\']*(?:json|api|rwd|\.csv)[^"\']*)["\']', h)))[:40]
+    for s in re.findall(r'<script[^>]+src="([^"]+)"', h)[:8]:
+        u = s if s.startswith("http") else (
+            "https://www.twse.com.tw" + s if s.startswith("/") else base + s)
         try:
             js = get(u)
-            out += sorted(set(re.findall(r'["\'](/[A-Za-z0-9_/\-]*(?:api|rwd|dashboard)[A-Za-z0-9_/\-\.\?=&]*)["\']', js)))
+            hits = sorted(set(re.findall(
+                r'["\'`]([^"\'`\s]*(?:json|/api/|rwd/|dashboard/)[^"\'`\s]*)["\'`]', js)))
+            out.append(f"{u}: {hits[:30]}")
         except Exception as e:
             out.append(f"ERR {u} {e}")
     return "\n".join(out)
 
 
-show("dashboard js endpoints", dash_js)
+show("datagov distribution", dist)
+show("dashboard margin", margin_page)
