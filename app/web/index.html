@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f7f7f5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#151515" media="(prefers-color-scheme: dark)">
+<title>台股日報</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>台股日報</h1>
+    <div class="sub" id="asof">載入中…</div>
+  </div>
+  <button class="icon" id="open-settings" aria-label="設定持股">設定</button>
+</header>
+
+<main id="main">
+  <section id="summary" class="card"></section>
+  <section id="actions" class="card"></section>
+  <section id="holdings" class="card"></section>
+  <section id="market" class="card"></section>
+  <section id="contribute" class="card">
+    <h2>加碼分配</h2>
+    <p class="hint">輸入這次要投入的金額，依目標比例算出各檔可買股數（零股）。</p>
+    <div class="row">
+      <input id="amount" inputmode="numeric" placeholder="例如 20000" aria-label="投入金額">
+      <button id="calc">計算</button>
+    </div>
+    <div id="contrib-out"></div>
+  </section>
+  <section id="news" class="card"></section>
+  <footer class="foot" id="foot"></footer>
+</main>
+
+<dialog id="settings">
+  <form method="dialog" class="sheet">
+    <div class="sheet-head">
+      <h2>設定</h2>
+      <button class="icon" value="close" aria-label="關閉">完成</button>
+    </div>
+    <p class="hint">持股只存在這支手機的瀏覽器裡，不會上傳。換手機或清除瀏覽資料前請先「備份」。</p>
+    <h3>持股</h3>
+    <div id="h-rows"></div>
+    <button type="button" id="add-row" class="ghost">＋ 新增一檔</button>
+    <h3>目標比例（%）</h3>
+    <div id="targets"></div>
+    <h3>提醒門檻</h3>
+    <label class="field">比例偏離目標超過（百分點）<input id="t-drift" inputmode="decimal"></label>
+    <label class="field">單日跌幅超過（%）<input id="t-drop" inputmode="decimal"></label>
+    <label class="field">除息前幾天提醒<input id="t-exdiv" inputmode="numeric"></label>
+    <label class="field">手續費折扣（例如 0.65）<input id="t-disc" inputmode="decimal"></label>
+    <h3>備份</h3>
+    <div class="row">
+      <button type="button" id="export" class="ghost">複製備份</button>
+      <button type="button" id="import" class="ghost">從貼上的文字還原</button>
+    </div>
+    <textarea id="backup" rows="4" placeholder="備份文字（JSON）"></textarea>
+    <p class="hint" id="backup-msg"></p>
+  </form>
+</dialog>
+
+<script src="app.js"></script>
+</body>
+</html>

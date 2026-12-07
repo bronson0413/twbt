@@ -1,0 +1,15 @@
+{
+  "name": "台股日報",
+  "short_name": "台股日報",
+  "description": "收盤後的持股損益、大盤趨勢、除息與比例提醒（持股只存在手機裡）",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f7f5",
+  "theme_color": "#f7f7f5",
+  "lang": "zh-Hant",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}

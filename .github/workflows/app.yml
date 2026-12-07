@@ -1,0 +1,54 @@
+# Phone app (台股日報): rebuild market.json from TWSE open data after each close
+# and deploy the app to GitHub Pages. No Claude, no paid services: the repo is
+# public, so Actions and Pages are free. Holdings never touch this workflow;
+# they live only in the phone's browser storage.
+#
+# One-time setup: Settings → Pages → Source: "GitHub Actions".
+name: app
+
+on:
+  schedule:
+    - cron: "37 8 * * 1-5"   # 16:37 Taipei, after TWSE publishes closes and institutional flows
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["app/**", ".github/workflows/app.yml"]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build market.json (history carried forward from the live site)
+        run: |
+          mkdir -p site
+          cp app/web/* site/
+          python app/build_market.py --out site \
+            --prev "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/market.json"
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

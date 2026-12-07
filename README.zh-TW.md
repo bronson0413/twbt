@@ -37,7 +37,7 @@
 | 組合層級檢查 | 每檔持股單日漲跌最多 10%，所以組合單日變動超過 11% 一定是錯誤；研究流程會自動檢查並寫進報告。上面那個 bug 就是用這個檢查加上逐檔損益歸因找到的 |
 | 可重現 | 查詢結果一律排序，同分時依股票代號決定；同樣資料跑兩次結果完全相同 |
 
-每一項都有對應的測試（共 151 個），用假的 FinMind 伺服器和已知答案的合成資料，不需要網路。例如：把營收可用日提早一天，或把成交時點改成訊號當天收盤，測試都會失敗。
+每一項都有對應的測試（共 154 個），用假的 FinMind 伺服器和已知答案的合成資料，不需要網路。例如：把營收可用日提早一天，或把成交時點改成訊號當天收盤，測試都會失敗。
 
 ## 架構
 
@@ -79,9 +79,12 @@ twbt research               # 產生 docs/research/
 2. Actions → `data` → Run workflow（download 打勾）。免費額度第一次完整下載約需 5 次（每次最多 5.3 小時），每次從上次停下的地方繼續；之後每月 7–10 日的排程會自動更新。
 3. 修改 [`docs/plan/config.json`](docs/plan/config.json)：`selected`（REV、MOM、COMBO、VALUE、QUALITY、YIELD、LOWVOL、INST、QV、ALL 其中一個）、持股數 `n`、資金 `capital`、`top_value`（只選成交值前 N 大）、`keep_rank`（持股仍在前 K 名就續抱，降低換手）。先跑 `twbt plan` 看這個設計的歷史成本、換手和回撤。
 4. 每月 11–13 日（台北時間）會把下單名單寫到 `reports` 分支的 `live/latest.md`，並開一個標籤為 `orders` 的 issue，GitHub 會通知你；25 日的 `live/status.md` 顯示持股至今的表現。
-5. 選用：Settings → Pages → Deploy from a branch → `reports`，報告會變成一個小網站。
 
 這是研究工具，不是投資建議；目前每月名單使用的設計在[歷史檢查](../../blob/reports/plan/REPORT.md)中表現不如 0050。
+
+## 手機 App：台股日報
+
+放在 [`app/`](app) 的小型網頁 App（PWA），給自己看持股用。每個交易日收盤後，[`app.yml`](.github/workflows/app.yml) 從證交所開放資料（收盤價、加權指數、三大法人、除權息預告、關鍵字新聞標題）重建 `market.json`，部署到 GitHub Pages。App 顯示今日損益、各類別比例對目標、指數與均線，以及依規則產生的提醒（除息、大跌、比例偏離），也能把新投入的錢依目標比例分配成各檔股數。持股只存在手機瀏覽器裡，repo 和 workflow 都沒有個人資料。第一次設定：Settings → Pages → Source 選「GitHub Actions」，再用手機打開 Pages 網址、加到主畫面。
 
 ## 限制
 
