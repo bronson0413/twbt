@@ -304,6 +304,8 @@ def main() -> None:
     print(f"market.json: {len(data['dates'])} days to {data['dates'][-1]}, "
           f"{len(data['closes'])} securities, {len(data['exdiv'])} ex-dividend, "
           f"{len(data['news'])} news")
+    print("latest flows:", data["flows"][-1] if data["flows"] else "none")
+    print("next ex-dividend:", data["exdiv"][:3])
 
 
 if __name__ == "__main__":
