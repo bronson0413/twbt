@@ -11,6 +11,7 @@ const DEFAULTS = {
 const $ = (s) => document.querySelector(s);
 let state = load();
 let M = null;                          // market.json
+let Q = null;                          // quotes.json (intraday, only while it is newer than M)
 
 // ---------- storage ----------
 function load() {
@@ -54,7 +55,9 @@ function maxOf(arr, n) { const v = arr.filter((x) => x != null).slice(-n); retur
 function positions() {
   const rows = state.holdings.filter((h) => h.code && +h.shares > 0).map((h) => {
     const series = M.closes[h.code] || [];
-    const { last, prev, fresh } = lastTwo(series);
+    let { last, prev, fresh } = lastTwo(series);
+    const iq = Q && Q.q[h.code];
+    if (iq) { [last, prev] = iq; fresh = true; }        // intraday: last trade vs yesterday's close
     const shares = +h.shares, cost = +h.cost || 0;
     const mv = last != null ? shares * last : 0;
     return {
@@ -88,7 +91,8 @@ function groups(rows, total) {
 
 function marketView() {
   const idx = M.index, n = idx.length;
-  const last = idx[n - 1], prev = idx[n - 2];
+  let last = idx[n - 1], prev = idx[n - 2];
+  if (Q && Q.index) [last, prev] = Q.index;
   const fl = M.flows || [];
   let streak = 0;
   for (let i = fl.length - 1; i >= 0; i--) {
@@ -120,7 +124,7 @@ function actions(P, G, mk) {
     .sort((a, b) => a.chg - b.chg);
   if (fell.length) {
     const loss = fell.reduce((a, r) => a + r.dayPL, 0);
-    out.push({ tag: "大跌", warn: true, text: `今天跌超過 ${state.drop}%：` +
+    out.push({ tag: "大跌", warn: true, text: `${Q ? "盤中" : "今天"}跌超過 ${state.drop}%：` +
       fell.map((r) => `${r.name} ${pct(r.chg)}`).join("、") + `，這幾檔合計少了 NT$${money(-loss)}。` +
       "長期持有或定期定額的話照原本計畫就好；如果這個跌幅讓你睡不好，代表部位可能太大。" });
   }
@@ -222,14 +226,16 @@ function nextUpdate() {
 function render() {
   if (!M) return;
   const P = positions(), G = groups(P.rows, P.total), mk = marketView();
-  $("#asof").textContent = `${mk.date} 收盤資料・下次更新 ${nextUpdate()}`;
+  $("#asof").textContent = Q
+    ? `盤中報價 ${Q.date.slice(5).replace("-", "/")} ${Q.time.slice(0, 5)}・約每 30 分鐘更新，不是即時`
+    : `${mk.date} 收盤資料・下次更新 ${nextUpdate()}`;
 
   // summary
   const dayPL = P.rows.reduce((a, r) => a + r.dayPL, 0);
   const upl = P.rows.reduce((a, r) => a + (r.upl || 0), 0);
   const cost = P.rows.reduce((a, r) => a + (r.cost ? r.cost * r.shares : 0), 0);
   $("#summary").innerHTML = P.rows.length ? `
-    <h2>今日損益</h2>
+    <h2>今日損益${Q ? "（盤中）" : ""}</h2>
     <div class="big num ${cls(dayPL)}">${signed(dayPL)}</div>
     <div class="kpis">
       <div class="kpi"><div class="l">總市值</div><div class="v num">${money(P.total)}</div></div>
@@ -277,7 +283,7 @@ function render() {
       <div class="meta">${esc(n.source || "")}・${md(n.time.slice(0, 10))} ${n.time.slice(11, 16)}・${esc(n.query)}</div>
     </a>`).join("") || `<div class="empty">沒有抓到新聞。</div>`);
 
-  $("#foot").innerHTML = `資料：${esc(M.source)}。僅供參考，不是投資建議。股利、手續費、稅金未計入損益。`;
+  $("#foot").innerHTML = `資料：${esc(M.source)}${Q ? "；" + esc(Q.source) : ""}。僅供參考，不是投資建議。股利、手續費、稅金未計入損益。`;
   $("#calc").onclick = () => {
     const amt = +($("#amount").value || "").replace(/[^\d.]/g, "");
     if (!amt) return;
@@ -537,6 +543,16 @@ function bindSettings() {
   };
 }
 
+async function loadQuotes() {
+  // use intraday quotes only when they are from a day after the latest close in market.json
+  try {
+    const r = await fetch("quotes.json", { cache: "no-cache" });
+    if (!r.ok) return;
+    const q = await r.json();
+    if (q && q.q && q.date > M.dates[M.dates.length - 1]) Q = q;
+  } catch { /* none outside market hours */ }
+}
+
 // ---------- boot ----------
 async function boot() {
   bindSettings();
@@ -545,6 +561,7 @@ async function boot() {
     const r = await fetch("market.json", { cache: "no-cache" });
     if (!r.ok) throw new Error(r.status);
     M = await r.json();
+    await loadQuotes();
     render();
     if (!$("#ind").hidden) showTab("ind");
   } catch (e) {

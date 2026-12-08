@@ -116,3 +116,18 @@ def test_t86_uses_exact_columns_and_history_rolls():
         h = bm.merge_inst(h, f"2026-11-{10 + k:02d}", {"2881": [0, 0, k, 0, 0, 0, 0, k]})
     assert len(h["dates"]) == 10 and h["hist"]["2881"][-1] == [11, 0, 0]
     assert h["today"]["2881"][2] == 11
+
+
+def test_mis_quotes_parse_last_trade_or_quote():
+    spec_q = importlib.util.spec_from_file_location(
+        "build_quotes", Path(__file__).resolve().parents[1] / "app" / "build_quotes.py")
+    bq = importlib.util.module_from_spec(spec_q)
+    spec_q.loader.exec_module(bq)
+    payload = {"msgArray": [
+        {"c": "2881", "z": "126.5000", "y": "125.5000", "t": "11:05:00"},
+        {"c": "0050", "z": "-", "y": "91.6500", "b": "92.0000_91.9500_", "a": "92.1000_92.1500_",
+         "t": "11:05:05"},
+        {"c": "9999", "z": "-", "y": "10.00"},                 # no trade, no quote: skipped
+    ]}
+    rows, latest = bq.parse_mis(payload)
+    assert rows == {"2881": [126.5, 125.5], "0050": [92.05, 91.65]} and latest == "11:05:05"

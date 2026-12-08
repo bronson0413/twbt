@@ -1,0 +1,51 @@
+# Intraday quotes for the phone app: about every 30 minutes while the market is open
+# (09:07–13:37 Taipei; GitHub may start scheduled runs late). Re-deploys the site with
+# the live market.json plus a fresh quotes.json. Free on a public repository.
+name: quotes
+
+on:
+  schedule:
+    - cron: "7,37 1-5 * * 1-5"   # UTC; 09:07, 09:37, … 13:37 Taipei on weekdays
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Site = app + live market.json + fresh quotes.json
+        run: |
+          base="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}"
+          mkdir -p site
+          cp app/web/* site/
+          sed -i "s/__V__/${GITHUB_SHA::7}/g" site/index.html site/sw.js
+          # never deploy without the daily data: stop if the live copy cannot be read
+          curl -fsS "$base/market.json?q=$RANDOM" -o site/market.json
+          python app/build_quotes.py --codes site/market.json --out site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
