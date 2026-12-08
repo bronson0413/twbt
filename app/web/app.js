@@ -208,10 +208,21 @@ function instLine(code) {
   </details>`;
 }
 
+// The data job runs on weekdays at 16:37 Taipei time (app.yml); say when the next one is.
+function nextUpdate() {
+  const now = new Date(Date.now() + 8 * 3600e3);          // Taipei wall clock in UTC fields
+  const d = new Date(now);
+  const after = now.getUTCHours() * 60 + now.getUTCMinutes() >= 16 * 60 + 45;
+  if (after) d.setUTCDate(d.getUTCDate() + 1);
+  while (d.getUTCDay() === 0 || d.getUTCDay() === 6) d.setUTCDate(d.getUTCDate() + 1);
+  const same = d.getUTCDate() === now.getUTCDate();
+  return `${same ? "今天" : `${d.getUTCMonth() + 1}/${d.getUTCDate()}`} 16:40 左右（收盤後一天一次）`;
+}
+
 function render() {
   if (!M) return;
   const P = positions(), G = groups(P.rows, P.total), mk = marketView();
-  $("#asof").textContent = `收盤資料 ${mk.date}・更新 ${M.updated.slice(5, 16).replace("T", " ")}`;
+  $("#asof").textContent = `${mk.date} 收盤資料・下次更新 ${nextUpdate()}`;
 
   // summary
   const dayPL = P.rows.reduce((a, r) => a + r.dayPL, 0);
