@@ -23,7 +23,7 @@ MIS = "https://mis.twse.com.tw/stock"
 TPE = dt.timezone(dt.timedelta(hours=8))
 BATCH = 50
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; twbt-app)",
-           "Referer": "https://mis.twse.com.tw/stock/index.jsp"}
+           "Referer": "https://mis.twse.com.tw/stock/"}
 
 
 def num(s) -> float | None:
@@ -63,16 +63,21 @@ class Client:
     def __init__(self) -> None:
         self.opener = urllib.request.build_opener(
             urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
-        self.get(f"{MIS}/index.jsp")      # MIS hands out its session cookie here
+        for page in ("/index.jsp", "/index", "/"):   # some MIS versions set a session cookie here
+            try:
+                self.get(MIS + page, retries=1)
+                break
+            except Exception:  # noqa: BLE001 - optional warm-up
+                continue
 
-    def get(self, url: str) -> bytes:
-        for k in range(3):
+    def get(self, url: str, retries: int = 3) -> bytes:
+        for k in range(retries):
             try:
                 req = urllib.request.Request(url, headers=HEADERS)
                 with self.opener.open(req, timeout=30) as r:
                     return r.read()
             except Exception:  # noqa: BLE001 - retry, then give up on this batch
-                if k == 2:
+                if k == retries - 1:
                     raise
                 time.sleep(3 * (k + 1))
         raise RuntimeError("unreachable")
