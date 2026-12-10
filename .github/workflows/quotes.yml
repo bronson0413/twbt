@@ -3,9 +3,10 @@
 # the live market.json plus a fresh quotes.json. Free on a public repository.
 name: quotes
 
+# The schedule is off: GitHub started these runs hours late (once at 22:13 instead of
+# 09:07). Live quotes now come through the owner's Cloudflare Worker (app/worker.js);
+# this workflow stays for a manual snapshot.
 on:
-  schedule:
-    - cron: "7,37 1-5 * * 1-5"   # UTC; 09:07, 09:37, … 13:37 Taipei on weekdays
   workflow_dispatch:
 
 permissions:

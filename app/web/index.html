@@ -66,6 +66,9 @@
     <label class="field">單日跌幅超過（%）<input id="t-drop" inputmode="decimal"></label>
     <label class="field">除息前幾天提醒<input id="t-exdiv" inputmode="numeric"></label>
     <label class="field">手續費折扣（例如 0.65）<input id="t-disc" inputmode="decimal"></label>
+    <h3>即時報價</h3>
+    <label class="field">Worker 網址<input id="t-relay" inputmode="url" placeholder="https://xxx.workers.dev" style="width:62%"></label>
+    <p class="hint">填你自己的 Cloudflare Worker 網址（設定方式見 repo 的 app/WORKER.md）。只有持股代號會送到這個網址。</p>
     <h3>備份</h3>
     <div class="row">
       <button type="button" id="export" class="ghost">複製備份</button>

@@ -7,6 +7,7 @@ const DEFAULTS = {
   holdings: [],                       // {code, shares, cost, group}
   targets: {},                        // group -> target %
   drift: 5, drop: 3, exdivDays: 14, discount: 0.65,
+  relay: "",                          // own Cloudflare Worker for live quotes (app/worker.js)
 };
 const $ = (s) => document.querySelector(s);
 let state = load();
@@ -226,9 +227,9 @@ function nextUpdate() {
 function render() {
   if (!M) return;
   const P = positions(), G = groups(P.rows, P.total), mk = marketView();
-  $("#asof").textContent = Q
-    ? `盤中報價 ${Q.date.slice(5).replace("-", "/")} ${Q.time.slice(0, 5)}・約每 30 分鐘更新，不是即時`
-    : `${mk.date} 收盤資料・下次更新 ${nextUpdate()}`;
+  $("#asof").textContent = !Q ? `${mk.date} 收盤資料・下次更新 ${nextUpdate()}`
+    : Q.live ? `即時報價 ${Q.time}・開盤時每分鐘自動更新`
+    : `盤中報價 ${Q.date.slice(5).replace("-", "/")} ${Q.time.slice(0, 5)}・不是即時（未設定即時報價網址）`;
 
   // summary
   const dayPL = P.rows.reduce((a, r) => a + r.dayPL, 0);
@@ -494,6 +495,7 @@ function renderSettings() {
     `<p class="hint">先輸入持股和類別。</p>`;
   $("#t-drift").value = state.drift; $("#t-drop").value = state.drop;
   $("#t-exdiv").value = state.exdivDays; $("#t-disc").value = state.discount;
+  $("#t-relay").value = state.relay || "";
 }
 function readSettings() {
   state.holdings = [...document.querySelectorAll("#h-rows .hrow[data-i]")].map((row) => {
@@ -508,12 +510,13 @@ function readSettings() {
   state.drop = +$("#t-drop").value || DEFAULTS.drop;
   state.exdivDays = +$("#t-exdiv").value || DEFAULTS.exdivDays;
   state.discount = +$("#t-disc").value || DEFAULTS.discount;
+  state.relay = $("#t-relay").value.trim();
   save();
 }
 function bindSettings() {
   const dlg = $("#settings");
   $("#open-settings").onclick = () => { renderSettings(); dlg.showModal(); };
-  dlg.addEventListener("close", () => { readSettings(); render(); });
+  dlg.addEventListener("close", async () => { readSettings(); await loadQuotes(); render(); });
   $("#h-rows").addEventListener("change", () => { readSettings(); renderSettings(); });
   $("#h-rows").addEventListener("click", (e) => {
     const i = e.target.dataset.del;
@@ -544,13 +547,37 @@ function bindSettings() {
 }
 
 async function loadQuotes() {
-  // use intraday quotes only when they are from a day after the latest close in market.json
+  // intraday prices are used only when they are from a day after the latest close in market.json
+  const newer = (q) => q && q.q && q.date && q.date > M.dates[M.dates.length - 1];
+  const codes = [...new Set(state.holdings.map((h) => h.code).filter(Boolean))];
+  if (state.relay && codes.length) {
+    try {          // live, through the owner's own Worker: only these codes are sent there
+      const r = await fetch(`${state.relay.replace(/\/+$/, "")}/quote?codes=${codes.join(",")}`, { cache: "no-store" });
+      const q = r.ok ? await r.json() : null;
+      if (newer(q)) { q.live = true; Q = q; return; }
+    } catch { /* fall back to the snapshot */ }
+  }
   try {
     const r = await fetch("quotes.json", { cache: "no-cache" });
-    if (!r.ok) return;
-    const q = await r.json();
-    if (q && q.q && q.date > M.dates[M.dates.length - 1]) Q = q;
+    const q = r.ok ? await r.json() : null;
+    if (newer(q)) Q = q;
   } catch { /* none outside market hours */ }
+}
+
+function marketOpenNow() {               // Taipei 09:00–13:35 on weekdays
+  const t = new Date(Date.now() + 8 * 3600e3), m = t.getUTCHours() * 60 + t.getUTCMinutes();
+  return t.getUTCDay() >= 1 && t.getUTCDay() <= 5 && m >= 9 * 60 && m <= 13 * 60 + 35;
+}
+function startLiveRefresh() {
+  setInterval(async () => {
+    if (!M || !state.relay || document.hidden || !marketOpenNow()) return;
+    await loadQuotes();
+    render();
+    if (!$("#ind").hidden) renderIndicators();
+  }, 60e3);
+  document.addEventListener("visibilitychange", async () => {
+    if (!document.hidden && M && state.relay) { await loadQuotes(); render(); }
+  });
 }
 
 // ---------- boot ----------
@@ -564,6 +591,7 @@ async function boot() {
     await loadQuotes();
     render();
     if (!$("#ind").hidden) showTab("ind");
+    startLiveRefresh();
   } catch (e) {
     $("#asof").textContent = "抓不到市場資料（" + e.message + "），請稍後再試。";
   }
