@@ -1,0 +1,24 @@
+# Manual check of the app's Cloudflare Worker (app/worker.js): live quotes and settings.
+name: worker-check
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "Worker URL, e.g. https://name.account.workers.dev"
+        required: true
+      codes:
+        description: "Codes to quote"
+        default: "0050,006208,00923,2891,2881"
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          URL: ${{ inputs.url }}
+          CODES: ${{ inputs.codes }}
+        run: |
+          base="${URL%/}"
+          echo "== /health"; curl -sS "$base/health"; echo
+          echo "== /quote"; curl -sS -D - "$base/quote?codes=$CODES" -H "Origin: https://${{ github.repository_owner }}.github.io"; echo
