@@ -1,0 +1,226 @@
+{
+ "date": "2026-12-04",
+ "strategy": "COMBO",
+ "n": 10,
+ "revenue_asof": "2026-12-12",
+ "capital": 300000.0,
+ "holdings": [
+  {
+   "stock_id": "6672",
+   "name": "騰輝電子-KY",
+   "industry": "電子零組件業",
+   "weight": 0.1,
+   "close": 463.5,
+   "shares": 64,
+   "score": 0.9893446989877464
+  },
+  {
+   "stock_id": "5475",
+   "name": "德宏",
+   "industry": "電子零組件業",
+   "weight": 0.1,
+   "close": 170.5,
+   "shares": 175,
+   "score": 0.9786893979754928
+  },
+  {
+   "stock_id": "6187",
+   "name": "萬潤",
+   "industry": "其他電子類",
+   "weight": 0.1,
+   "close": 810.0,
+   "shares": 37,
+   "score": 0.9706979222163026
+  },
+  {
+   "stock_id": "6213",
+   "name": "聯茂",
+   "industry": "電子零組件業",
+   "weight": 0.1,
+   "close": 586.0,
+   "shares": 51,
+   "score": 0.9675013319126264
+  },
+  {
+   "stock_id": "8996",
+   "name": "高力",
+   "industry": "電機機械",
+   "weight": 0.1,
+   "close": 1305.0,
+   "shares": 22,
+   "score": 0.961640916355887
+  },
+  {
+   "stock_id": "3443",
+   "name": "創意",
+   "industry": "電子工業",
+   "weight": 0.1,
+   "close": 6730.0,
+   "shares": 4,
+   "score": 0.9605753862546618
+  },
+  {
+   "stock_id": "6274",
+   "name": "台燿",
+   "industry": "電子零組件業",
+   "weight": 0.1,
+   "close": 828.0,
+   "shares": 36,
+   "score": 0.9531166755460841
+  },
+  {
+   "stock_id": "6446",
+   "name": "藥華藥",
+   "industry": "生技醫療業",
+   "weight": 0.1,
+   "close": 1250.0,
+   "shares": 24,
+   "score": 0.9517847629195524
+  },
+  {
+   "stock_id": "5274",
+   "name": "信驊",
+   "industry": "半導體業",
+   "weight": 0.1,
+   "close": 12135.0,
+   "shares": 2,
+   "score": 0.9499200852424081
+  },
+  {
+   "stock_id": "8021",
+   "name": "尖點",
+   "industry": "電子工業",
+   "weight": 0.1,
+   "close": 303.0,
+   "shares": 99,
+   "score": 0.9488545551411828
+  }
+ ],
+ "risk": {
+  "window": 120,
+  "from": "2026-06-10",
+  "to": "2026-12-04",
+  "vol": 0.7044308969724852,
+  "benchmark": "0050",
+  "benchmark_vol": 0.3829308322512347,
+  "beta": 1.3868705111170165,
+  "avg_corr": 0.5503414704972518,
+  "effective_n": 2.5987039640468796,
+  "top_pairs": [
+   [
+    "6213",
+    "6274",
+    0.7663052493485332
+   ],
+   [
+    "6672",
+    "6213",
+    0.7529524623532321
+   ],
+   [
+    "6274",
+    "8021",
+    0.7189959046233181
+   ]
+  ]
+ },
+ "previous": {
+  "date": "2026-11-06",
+  "strategy": "COMBO",
+  "n": 10,
+  "revenue_asof": "2026-11-13",
+  "capital": 300000.0,
+  "holdings": [
+   {
+    "stock_id": "2408",
+    "name": "南亞科",
+    "industry": "電子工業",
+    "weight": 0.1,
+    "close": 343.5,
+    "shares": 87,
+    "score": 0.9890724946695096
+   },
+   {
+    "stock_id": "3081",
+    "name": "聯亞",
+    "industry": "通信網路業",
+    "weight": 0.1,
+    "close": 1750.0,
+    "shares": 17,
+    "score": 0.9837420042643923
+   },
+   {
+    "stock_id": "2344",
+    "name": "華邦電",
+    "industry": "電子工業",
+    "weight": 0.1,
+    "close": 120.5,
+    "shares": 248,
+    "score": 0.9802771855010661
+   },
+   {
+    "stock_id": "3167",
+    "name": "大量",
+    "industry": "電機機械",
+    "weight": 0.1,
+    "close": 700.0,
+    "shares": 42,
+    "score": 0.9792110874200426
+   },
+   {
+    "stock_id": "2337",
+    "name": "旺宏",
+    "industry": "電子工業",
+    "weight": 0.1,
+    "close": 75.8,
+    "shares": 395,
+    "score": 0.9778784648187633
+   },
+   {
+    "stock_id": "3006",
+    "name": "晶豪科",
+    "industry": "電子工業",
+    "weight": 0.1,
+    "close": 207.5,
+    "shares": 144,
+    "score": 0.9760127931769722
+   },
+   {
+    "stock_id": "5289",
+    "name": "宜鼎",
+    "industry": "電腦及週邊設備業",
+    "weight": 0.1,
+    "close": 928.0,
+    "shares": 32,
+    "score": 0.9714818763326226
+   },
+   {
+    "stock_id": "2059",
+    "name": "川湖",
+    "industry": "電子零組件業",
+    "weight": 0.1,
+    "close": 7565.0,
+    "shares": 3,
+    "score": 0.9709488272921108
+   },
+   {
+    "stock_id": "5351",
+    "name": "鈺創",
+    "industry": "半導體業",
+    "weight": 0.1,
+    "close": 84.0,
+    "shares": 357,
+    "score": 0.966684434968017
+   },
+   {
+    "stock_id": "2360",
+    "name": "致茂",
+    "industry": "電子工業",
+    "weight": 0.1,
+    "close": 1205.0,
+    "shares": 24,
+    "score": 0.9650852878464818
+   }
+  ]
+ }
+}
