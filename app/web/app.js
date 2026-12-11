@@ -9,6 +9,9 @@ const DEFAULTS = {
   drift: 5, drop: 3, exdivDays: 14, discount: 0.65,
   relay: "",                          // own Cloudflare Worker for live quotes (app/worker.js)
 };
+// The owner's Worker, used when the settings field is left empty; a fork sets its own here.
+const DEFAULT_RELAY = "https://twbt-quote.cdd72981.workers.dev";
+const relayUrl = () => (state.relay || DEFAULT_RELAY || "").replace(/\/+$/, "");
 const $ = (s) => document.querySelector(s);
 let state = load();
 let M = null;                          // market.json
@@ -228,7 +231,7 @@ function render() {
   if (!M) return;
   const P = positions(), G = groups(P.rows, P.total), mk = marketView();
   $("#asof").textContent = !Q ? `${mk.date} 收盤資料・下次更新 ${nextUpdate()}`
-    : Q.live ? `即時報價 ${Q.time}・開盤時每分鐘自動更新`
+    : Q.live ? (marketOpenNow() ? `即時報價 ${Q.time}・開盤時每分鐘自動更新` : `今日收盤價（${Q.time}）・收盤資料約 16:40 更新`)
     : `盤中報價 ${Q.date.slice(5).replace("-", "/")} ${Q.time.slice(0, 5)}・不是即時（未設定即時報價網址）`;
 
   // summary
@@ -550,9 +553,9 @@ async function loadQuotes() {
   // intraday prices are used only when they are from a day after the latest close in market.json
   const newer = (q) => q && q.q && q.date && q.date > M.dates[M.dates.length - 1];
   const codes = [...new Set(state.holdings.map((h) => h.code).filter(Boolean))];
-  if (state.relay && codes.length) {
+  if (relayUrl() && codes.length) {
     try {          // live, through the owner's own Worker: only these codes are sent there
-      const r = await fetch(`${state.relay.replace(/\/+$/, "")}/quote?codes=${codes.join(",")}`, { cache: "no-store" });
+      const r = await fetch(`${relayUrl()}/quote?codes=${codes.join(",")}`, { cache: "no-store" });
       const q = r.ok ? await r.json() : null;
       if (newer(q)) { q.live = true; Q = q; return; }
     } catch { /* fall back to the snapshot */ }
@@ -570,13 +573,13 @@ function marketOpenNow() {               // Taipei 09:00–13:35 on weekdays
 }
 function startLiveRefresh() {
   setInterval(async () => {
-    if (!M || !state.relay || document.hidden || !marketOpenNow()) return;
+    if (!M || !relayUrl() || document.hidden || !marketOpenNow()) return;
     await loadQuotes();
     render();
     if (!$("#ind").hidden) renderIndicators();
   }, 60e3);
   document.addEventListener("visibilitychange", async () => {
-    if (!document.hidden && M && state.relay) { await loadQuotes(); render(); }
+    if (!document.hidden && M && relayUrl()) { await loadQuotes(); render(); }
   });
 }
 
